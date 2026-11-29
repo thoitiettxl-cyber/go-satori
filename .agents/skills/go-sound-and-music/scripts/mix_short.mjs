@@ -1,6 +1,6 @@
 // mix_short.mjs: soundtrack for ANY short film made with this repo (new shot ids, any length): picture events + a cue sheet -> effects,
 // kiai shouts from the voice engine, a small in-key score on the 144 BPM grid of the picture (10 frames a beat), mixed and limited.
-//   node --expose-gc skills/go-sound-and-music/scripts/mix_short.mjs [--cues films/<name>/cues.mjs] [--out out/soundtrack.wav] [--nomusic] [--lufs -16]
+//   node --expose-gc .agents/skills/go-sound-and-music/scripts/mix_short.mjs [--cues films/<name>/cues.mjs] [--out out/soundtrack.wav] [--nomusic] [--lufs -16]
 //   in : out/events.json (python tools/events.py), the cue module (optional)    out: the wav, out/mix_short_report.json (QA reads it)
 // It reuses the film's own machinery and nothing of its timeline:  audio/sfx_lib.mjs render() + SFX (274 effects), audio/event_map.mjs join()
 // (snap / MAP / WORDS), audio/rooms.mjs getRoom(), audio/voice_wordless.mjs whoop(), audio/inst_*.mjs instruments, inst_core limiter/lufs.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), A = (...a) => pathToFileURL(path.join(ROOT, 'audio', ...a)).href;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..'), A = (...a) => pathToFileURL(path.join(ROOT, 'audio', ...a)).href;
 const { SFX, render } = await import(A('sfx_lib.mjs'));
 const { join } = await import(A('event_map.mjs'));
 const { getRoom } = await import(A('rooms.mjs'));

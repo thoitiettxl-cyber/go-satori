@@ -35,7 +35,7 @@ assert all(a + n == b for (_, a, n), (_, b, _) in zip(SHOTS, SHOTS[1:])) and SHO
 2. One `shots/<id>.py` per shot with the protocol the tools read (`tools/render.py:11-17`, `tools/still.py:15-21`):
    - `class Shot:` with `id`, `n` (**must equal `film.LEN[id]`**, nothing asserts it), `finish = dict(...)` (keys of the *second* `comp.finish`, `db/comp.py:206`: bloom bloom_thr halation grain vig lift ca shoulder grade soft sat; the first definition at `db/comp.py:118` is shadowed: `weave`/`tape`/`hal_amt` raise TypeError), `EVENTS = [...]`, `setup(self)`, `frame(self, f) -> float32 (1080, 1920, 3)`.
    - `frame(f)` must be a pure function of `f`: workers render frames in any order (`tools/render.py:27` Pool.imap). Memo caches are fine, and so is history inside hero3, which recomputes `skel(f-1..f-4)` (`db/hero3.py:102-112`).
-   - Start from `skills/go-fight-choreography/templates/duel_shot.py` for any shot with two fighters.
+   - Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py` for any shot with two fighters.
 3. `EVENTS` for sound: a pure literal list of `(local_frame, 'kind', dict(size=.., note='..'))`. That way `tools/events.py` reads it without importing the shot (`tools/events.py:7-17`); a computed list costs a subprocess import with a 240 s timeout. Name kinds after effects where you can (`block`, `kick`, `hit`, `whiff`, `boot_plant`, `launch`, `vanish`, `aura_flash`) so they sound by themselves (`audio/event_map.mjs:21-26`). See go-sound-and-music.
 4. `films/<name>/cues.mjs` for the sound (schema in go-sound-and-music).
 
@@ -43,13 +43,13 @@ assert all(a + n == b for (_, a, n), (_, b, _) in zip(SHOTS, SHOTS[1:])) and SHO
 ```bash
 uv run python -c "import film; print(film.SHOTS, film.N)"                     # the assert runs on import
 uv run python tools/events.py                                                  # -> out/events.json ; prints the shots that have picture events
-uv run python skills/go-render-and-qa/scripts/qa.py probe k1 0                 # the shot imports, setup runs, frame 0 is a real picture
+uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe k1 0                 # the shot imports, setup runs, frame 0 is a real picture
 ```
 Done when: `film.py` imports; every shot in it has a module whose `Shot.n == LEN`; `tools/events.py` lists every shot; every blow in the docstrings sits on a frame that is a multiple of 5 (beats preferred), and every one has an EVENTS row.
 
 ## Traps (each seen in this repo)
 - `tools/film.py` re-renders **every** shot on each call, even though its docstring promises to skip finished ones (`tools/film.py:2` vs `:27-31`). Use `tools/render.py <id>` per shot.
-- `tools/film.py --assemble` is cut for the original: `-t 118.667`, fade at 117.6 s, subtitles that crash without lyrics (`tools/film.py:36-39`, `tools/srt.py:10`). Use `skills/go-render-and-qa/scripts/assemble.py`.
-- `audio/cues.mjs:8` holds a **second copy** of the original timeline. The original `audio/mix.mjs` is hard-wired to 2848 frames and the original shot ids (`audio/mix.mjs:15-29`). A new film needs `skills/go-sound-and-music/scripts/mix_short.mjs`.
+- `tools/film.py --assemble` is cut for the original: `-t 118.667`, fade at 117.6 s, subtitles that crash without lyrics (`tools/film.py:36-39`, `tools/srt.py:10`). Use `.agents/skills/go-render-and-qa/scripts/assemble.py`.
+- `audio/cues.mjs:8` holds a **second copy** of the original timeline. The original `audio/mix.mjs` is hard-wired to 2848 frames and the original shot ids (`audio/mix.mjs:15-29`). A new film needs `.agents/skills/go-sound-and-music/scripts/mix_short.mjs`.
 - Shots import each other for continuity (`shots/a1.py:10`, `shots/h4.py:13`, `shots/g3.py:39`). A new shot copied from an original may drag in that shot's whole setup.
 - `render.py --range a:b` overwrites `out/<id>.mkv` with a partial file unless you pass `--out`.

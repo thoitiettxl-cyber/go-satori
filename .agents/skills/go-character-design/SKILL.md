@@ -10,7 +10,7 @@ In the original every fighter is a `db.hero3.Fig`: a posed 3-D body inked as a c
 2. **A new name with no head lane.** The figure gets the built-in head, which is bald for unknown names (`db/h3_head.py:72-91`, `own()` :182). No error at all.
 3. **Figure too small.** Below `lane_min = 15` px per head unit (`db/hero3.py:49`), about 200 px of figure height, the lane is skipped by design and the built-in head is used.
 
-`skills/go-render-and-qa/scripts/qa.py probe <shot>` fails on all three. Run it on every shot that has a fighter.
+`.agents/skills/go-render-and-qa/scripts/qa.py probe <shot>` fails on all three. Run it on every shot that has a fighter.
 
 ## 1. Cast from what exists (cheapest, most on-model)
 `Fig(char, variant='clean', spec=None, seed=0, scale=1.0, body=None)` (`db/hero3.py:45`). Verified tables (`uv run python -c "from db import h3_pose, h3_body; ..."`, exit 0):
@@ -75,7 +75,7 @@ Two figures in one frame: `compose([(A, kwA), (B, kwB)], cam, g)` gives per-pixe
 
 ## Check (done when)
 ```bash
-uv run python skills/go-render-and-qa/scripts/qa.py probe <shot>          # PASS = no head fallback, no unknown-lane head, finite picture
+uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot>          # PASS = no head fallback, no unknown-lane head, finite picture
 ```
 Then view `qa/probe_<shot>/probe_sheet.jpg` next to the reference sheet: same silhouette, same colour blocks, the face reads at the film's real camera distances.
 

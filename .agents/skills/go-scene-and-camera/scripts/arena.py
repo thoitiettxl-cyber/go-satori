@@ -1,11 +1,11 @@
 """A square tournament ring (stone tiles, a raised lip) painted in true perspective onto any picture, for any Camera3D.
 Same method as shots/d2.py rocktop(): per-pixel ray / plane intersection, tile ids from the world position, ink lines thin with distance.
 
-    import sys; sys.path.insert(0, 'skills/go-scene-and-camera/scripts'); import arena
+    import sys; sys.path.insert(0, '.agents/skills/go-scene-and-camera/scripts'); import arena
     R = arena.Ring(centre=(0., -22.), half=6.0, top=land.ground_z(0, -22.) + .45)      # metres; +X right, +Y away, +Z up (db/cam.py)
     img = R.paint(img, cam)                       # after the place (land.ground ...), before the figures
     z = R.top                                     # stand the fighters on it:  F.place(x, y, R.top, heading)
-    R.inside(x, y) -> bool                        # keep feet on the ring (QA: skills/go-render-and-qa/scripts/qa.py checks figures stay in frame)
+    R.inside(x, y) -> bool                        # keep feet on the ring (QA: .agents/skills/go-render-and-qa/scripts/qa.py checks figures stay in frame)
 Colours come in a palette dict so the ring takes the light of the place: Ring(..., pal=Ring.PAL['first'])  (keys: lit, mid, dark, line, lip, side)."""
 import math, numpy as np, cv2
 from db import W, H

@@ -62,8 +62,8 @@ Kiai is not an effect: it is the physical voice (`whoop`, `audio/voice_wordless.
 
 ## 4. Mix
 ```bash
-node --expose-gc skills/go-sound-and-music/scripts/mix_short.mjs --cues films/<name>/cues.mjs     # -> out/soundtrack.wav, out/mix_short_report.json
-uv run python skills/go-render-and-qa/scripts/assemble.py --out dist/<name>.mp4
+node --expose-gc .agents/skills/go-sound-and-music/scripts/mix_short.mjs --cues films/<name>/cues.mjs     # -> out/soundtrack.wav, out/mix_short_report.json
+uv run python .agents/skills/go-render-and-qa/scripts/assemble.py --out dist/<name>.mp4
 ```
 What it does: it reads `out/events.json` (any shot ids, any length) and joins events with cues through the engine's `join()`. Each effect is rendered with `render()` and placed at `frame/24 - sync` (`audio/mix.mjs:42` rule), with one room per shot (`getRoom` + `convolvePair`). Shouts come from `whoop()`. The score: taiko pulse on every beat (10 frames), off-beats when hot, kick + crash + trombone stab on each big hit, a cello drone on the key. The band dips before big blows and under `hero`/`duck` cues (the hitEdge idea of `audio/band.mjs:120`). Loudness is set to -16 LUFS and limited at -1.2 dB (`audio/inst_core.mjs` limiter/lufs). `--nomusic` gives effects only.
 For a richer score, write instrument events `{t, dur, n, v}` for `G.brass`, `B.section`, `K.piano` and `D.*` (shapes as in `audio/band_arr.mjs`). Keep them on the same grid: `t = frame/24`, beats every 10 frames.

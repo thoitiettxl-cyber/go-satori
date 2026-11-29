@@ -15,7 +15,7 @@ from db.hero3 import *                                         # Fig compose hit
 from db.ki_stage import safe, face, shaken, kick
 from db import phys_dust as PD
 from db.phys_rock import grit
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skills', 'go-scene-and-camera', 'scripts'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.agents', 'skills', 'go-scene-and-camera', 'scripts'))
 import arena
 
 R_, L_ = -math.pi / 2, math.pi / 2                             # heading: -pi/2 looks +X (screen right for a camera at -Y), db/hero3.py:4
