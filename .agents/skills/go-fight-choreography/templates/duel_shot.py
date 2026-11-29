@@ -146,7 +146,9 @@ class Shot:
         img = comp.over(img, under); img = comp.over(img, L)
         img = self.fx(img, cam, f, L)
         for h, b in BLOWS.items():
-            if b[9] is not None and f == h: q = self.fig(b[0]).info['knees' if isinstance(b[3], tuple) else 'feet'][b[1][1]] if b[1][0] == 'f' else self.fig(b[0]).info['fists'][b[1]];   # foot blow with an offset spot = a knee strike img = ki.impact(img, b[9], float(q[0]), float(q[1]), subject=L, accent='#ffb01e')   # 1 frame (g1.py:155)
+            if b[9] is not None and f == h:                                                # foot blow with an offset spot = a knee strike: centre on the knee
+                q = self.fig(b[0]).info['knees' if isinstance(b[3], tuple) else 'feet'][b[1][1]] if b[1][0] == 'f' else self.fig(b[0]).info['fists'][b[1]]
+                img = ki.impact(img, b[9], float(q[0]), float(q[1]), subject=L, accent='#ffb01e')   # 1 frame (g1.py:155)
         if any(b[9] is not None and f == h + 1 for h, b in BLOWS.items()): img = img * .45 + rgb('#fff4e6') * .55; img = comp.over(img, L * .9)                                                 # flash frame (d2.py:234)
         return np.clip(img, 0, 4).astype(f32)
 
