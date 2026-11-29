@@ -1,0 +1,69 @@
+# Gotchas
+
+Tags: no tag = checked in code or by a command run on 2026-11-29 (HEAD `26f28f9`, Windows 11 + Git Bash, Node 24.13.0, Python 3.12.12). `[S]` = inference, basis given. `[?]` = not verified.
+
+## 1. Git and the repo layout
+
+- **`docs/` is in `.gitignore`** (`.gitignore:11`). New files under `docs/` need `git add -f docs/<file>`. Do not edit `.gitignore` to change this without asking the owner.
+- **`tools/*` is ignored except an allow-list** (`.gitignore:16-25`). A new file in `tools/` is silently untracked until it is added to the allow-list or force-added.
+- Docstrings name tools that are not in the repo: `tools/h3_qa.py` and others (`db/hero3.py:30`), `tools/hands_hero.py` (`db/hands.py:1`), `tools/voice_score.py` (`audio/voice.mjs:7`), `tools/voice_diction.py` (`audio/voice_lines.mjs:1`). [S] They were probably kept out by the `tools/*` ignore rule above; ask the owner, do not recreate them from the names.
+- `out/`, `cache/`, `dist/`, `qa/` are ignored except `.gitkeep` (`.gitignore:2-9`); `.mm/` (the micromamba env) is ignored (`.gitignore:1`).
+- **`node audio/make_score.mjs` rewrites the tracked file `audio/score.json`** (`audio/make_score.mjs:121`). On 2026-11-29 the output was byte-identical, but any edit to `make_score.mjs` changes a committed file. `node audio/cues.mjs` likewise rewrites the tracked `audio/events_draft.json` (`audio/cues.mjs:96`; run 2026-11-29: exit 0, content identical). With `core.autocrlf=true` (this Windows host) `git status` still shows such a file as modified; `git diff --ignore-cr-at-eol --stat` is empty and `git checkout -- <file>` clears it. `audio/voice_fit.mjs` rewrites `audio/voice_vowels.mjs` (its header, `audio/voice_fit.mjs:1`; not run [?]).
+- The history has only 2 commits (`git log --all --oneline`), so there is no record of regressions to learn from.
+
+## 2. Platform traps (the repo targets macOS; README says so: "pycairo has no macOS wheel")
+
+- Tools hard-code the POSIX env layout: `.mm/env/bin/python` and `.mm/env/bin/ffmpeg` (`tools/film.py:7`, `tools/render.py:8`, `tools/look.py:24`, `tools/pops.py:5`). A Windows micromamba/venv env has no `bin/`. Workaround used on 2026-11-29 (no code change): build `.mm/env` with `uv venv` and copy `python.exe`, `ffmpeg.exe`, `ffprobe.exe` into `.mm/env/bin/` (see `docs/DEVELOPMENT.md`). Windows `CreateProcess` appends `.exe`, so `tools/film.py` then works.
+- **`tools/events.py` crashes on Windows without UTF-8 mode**: `open(path).read()` (`tools/events.py:7`) uses cp1252 and fails with `UnicodeDecodeError ... byte 0x81` on the first shot file with CJK text. Fix without code change: `PYTHONUTF8=1`. Seen 2026-11-29.
+- **`audio/voice.mjs` writes to `new URL('../out/stems/', import.meta.url).pathname`** (`audio/voice.mjs:88`). On Windows that is `/C:/...`, and `fs.mkdirSync` resolves it to `C:\C:\...` -> `ENOENT` (reproduced with the same expression in a one-liner). Set `VOUT=out/stems/` (trailing slash required: the code does `dir + 'vox_'`, `audio/voice.mjs:89`). With `VOUT` set, `out/vocal_dry.wav` is not written (`audio/voice.mjs:90`). The same `.pathname` pattern is in `audio/voice_wordless.mjs:46` and `audio/voice_cut.mjs:4` (`voice_cut` honours `VOUT`).
+- `tools/rough.sh` and `tools/sheet.sh` start with `#!/bin/zsh` and call `python3` (`tools/rough.sh:1,4`, `tools/sheet.sh:1,5`). There is no zsh on the Windows host; not run.
+- Comments in `audio/sfx_dsp.mjs:1` and `audio/voice_dsp.mjs:1` say "Node 25"; `README.md` says Node 24 or newer. The audio chain ran on Node 24.13.0.
+
+## 3. Silent failures
+
+- **`db.comp.save` ignores the result of `cv2.imwrite`** (`db/comp.py:167-169`). If the target folder does not exist the script still exits 0 and writes nothing. Seen 2026-11-29: `python chars/chibi_test.py line` and `python -m db.ki_qa aura` exited 0 with no file until `qa/chibi/` and `qa/ki/` were created by hand. `tools/still.py:16` does create `qa/<id>/`. Always `ls` the output.
+- **`db/h3_head.py` swallows every exception from a character head module** (`db/h3_head.py:63,89-90`, `except Exception: return None`). A broken `chars/<name>.py` head renders the generic small head instead of failing [S: from the code path; not reproduced].
+- `audio/mix.mjs:27` treats a missing `out/events.json` as "no picture events"; cues then stay on their own frames. Run `tools/events.py` first.
+- `tools/events.py:34-36` keeps the LAST GOOD event list of a shot whose file does not parse; the printed line `kept last good events of <id>` is the only sign.
+- `chars/goku_qa.py:1` advertises a `small` mode that does not exist: `python -m chars.goku_qa small` -> `KeyError: 'small'` (run 2026-11-29).
+
+## 4. Caches go stale (no invalidation tool)
+
+- Plate caches are keyed by a hand-bumped version in the file name, never by a hash of code or inputs. Examples: `cache/g3_hold_v%d.npz` (`shots/g3.py:20`), `cache/c4_figs_v8.npz` (`shots/c4.py:158`), `cache/satori_page_<VER>.npz` with `VER = 'v6'` (`db/letters_brush.py:254,257`), `cache/mon_fall_<VER>.npz` (`db/letters_3d.py:469,498`), `land_sky.pano(..., ver=4)` (`db/land_sky.py:88`), drum one-shots `VER = 'g2'` (`audio/inst_drums.mjs:3`).
+- **Unversioned** keys: `cache/d1_p4_%02d.npy` (`shots/d1.py:94`), `cache/g1_p1_%02d.npy` (`shots/g1.py:116`), `cache/e1_land1_%s.npy` (`shots/e1.py:20`), `cache/e4_land2_%s.npy` (`shots/e4.py:28`).
+- **Cross-shot cache**: `cache/g3_bells_v*.npy` is built by rendering `shots.a2` frames 60-66 (`shots/g3.py:31,39-41`). Editing a2 does not change the g3 key.
+- Rule: after changing anything a plate draws, bump the version in the key or delete that file in `cache/`. Effect measured: `tools/still.py g3 60` took 242 s with an empty cache and 11 s with it (setup 227.7 s -> 1.2 s); the two JPEGs were byte-identical.
+- Non-atomic writes: most plate writes are plain `np.save`/`np.savez` (e.g. `db/land_sky.py:98`, `shots/d1.py:94` area). Only `shots/d6.py:63`, `db/sumi.py:405,646` and `db/letters_3d.py:501` write to a pid temp file and `os.replace`. `tools/render.py` calls `setup()` in the parent before the Pool (`tools/render.py:23`), which fills setup-time caches; per-frame lazy caches (d1, g1) can still be written by two workers at once [S: from the code, no failure observed].
+
+## 5. Why an edited film (new characters, changed script) renders far worse than the original
+
+The engine is a set of hand-made shots, not a template. Each item is a place where the original story is written into code.
+
+| Coupling | Evidence |
+|---|---|
+| Frame numbers of the story are literals inside each shot (dispatch by local frame, keyframes) | `shots/a1.py:16` (`BELL = (10, 20, 30, 40)`), `shots/a1.py:53` (`ball.ignite(f, BELL)`), `shots/a1.py:70` (keys at 42, 66, 79); `db/letters_brush.py:251,253` (`Satori` stroke `TIMES`, `STAMP = 50`) |
+| Shot length is written twice: `film.py` and `Shot.n`; the audio copy of the table is a third | `film.py:2-9`, `shots/a1.py:29`, `audio/cues.mjs:8` |
+| Only six bodies exist (goku, vegeta, frieza, piccolo, gohan, kid); a new character name is a `KeyError` | `db/h3_pose.py:40-46` (`CHAR_BODY`), `db/hero3.py:47` (`CHAR_BODY[char]`) |
+| Head art is per original character; unknown names fall back silently to a generic head | `db/h3_head.py:72` (`lane`), `db/h3_head.py:89-90`, `db/h3_head.py:94` (`DEF_EXPR` for six names) |
+| Character code is written per shot | `chars/figs_lead.py:1` (Frieza / Vegeta placements per shot id), `chars/goku_awake.py:1` (g3), `chars/goku_break.py:1` (f2), `chars/chibi_memory.py:1` (e3) |
+| Plates are painted for the original camera and cached under fixed names (see section 4) | `shots/d1.py:94`, `shots/g1.py:116`, `shots/g3.py:20,31` |
+| Seeds are fixed literals, tuned for the original pictures | `shots/g3.py:23` (`default_rng(5)`), `chars/chibi_story.py:490` (seed from the name) |
+| Per-shot finishing (`finish` dict) is hand-tuned | `shots/a1.py:30`, `shots/h5.py:9` |
+| Sound is composed to the original frames: cue sheet per shot id + local frame, 16 hard-coded silence windows, mix rides at literal film frames | `audio/cues.mjs:8,22`, `audio/mix.mjs:15` (`FRAMES = 2848`), `audio/band.mjs:22` (cut frames) |
+| Sound effects snap to picture events by name (regex on `kind` / `note`); renamed events lose their sound | `audio/event_map.mjs:1-3,23` |
+
+Consequence [S]: editing the timeline or cast without also editing these places, bumping caches and re-running `tools/events.py` gives misplaced motion, stale plates, generic heads and sound on the wrong frames. Basis: the table above.
+
+## 6. Small traps
+
+- Two `finish` functions in `db/comp.py` (`:118` and `:206`); the second one wins. A shot's `finish` dict must use the second signature (`bloom, bloom_thr, halation, grain, vig, lift, ca, shoulder, grade, soft, sat`).
+- `tools/film.py:2` says shots are rendered "if missing or older than its sources", but the code renders every shot that has a module, every time (`tools/film.py:27-31`). Use `--only`.
+- `tools/render.py --range a:b` writes the partial clip to `out/<id>.mkv` unless `--out` is given (`tools/render.py:24-25`); `--assemble` then refuses it (frame count check, `tools/film.py:14-21,34`).
+- `tools/render.py:1` documents `--every 1`, but the parser has no such flag (`tools/render.py:21`); passing it exits 2 with `unrecognized arguments: --every 1` (run 2026-11-29).
+- Header drift in `audio/`: `audio/voice.mjs:1` says the stems are 116.667 s, but the buffer is `2848 / 24` s = 118.667 s (`audio/voice.mjs:6`); `audio/cues.mjs:1` says it writes `out/cue_list.txt`, but only `audio/mix.mjs:60` writes that file.
+- `tools/film.py --assemble` exits 1 if any shot is missing or has the wrong frame count, unless env `FORCE` is set (`tools/film.py:34`). With `FORCE` and no `--out`, the incomplete cut overwrites `dist/go.mp4` (default `--out`, `tools/film.py:25`); use `--out dist/preview.mp4` for previews.
+- `audio/mix.mjs` refuses stems younger than 15 s or that changed during its initial reads (`stemGuard`, `audio/mix.mjs:80,83`; the scream stem is re-read later, `audio/mix.mjs:90`). Do not render stems while a mix runs; `--unsafe` bypasses (`audio/mix.mjs:1`).
+- `db/sumi.py:639` imports `.manga`, which does not exist in `db/`; the function holding it has no caller [S: grep for callers found none].
+- Unused legacy copies: `audio/voice_tract_v1.mjs` (no importer found by grep), `audio/v1/` (imported only by `audio/voice_test.mjs`), `db/fig_sdf.py` (only `chars/kid.py` imports it).
+- `README.md` lists `--jobs 4`; `tools/film.py` defaults to `--jobs 14` (`tools/film.py:25`) and `tools/render.py` to 5 (`tools/render.py:21`). Each job is a full Python process with its own plates [S].
+- Python `hash()` of strings is randomised per process; commit `26f28f9` replaced `hash(who)` with `sum(map(ord, who))` in `chars/chibi_story.py:490` to make the walk stable. Do not use `hash()` for seeds.
