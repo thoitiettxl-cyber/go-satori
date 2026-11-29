@@ -104,7 +104,7 @@ class Shot:
     def camera(self, f):
         mid = np.array([(track(f, AX) + track(f, BX)) / 2., C0[1], self.z0 + 1.0])
         az = math.radians(float(track(f, [(0, -14., 'io'), (9, -8., 'io'), (12, 6., 'io'), (20, 10., 'io'), (29, 24., 'io'), (31, 26., 'io'), (46, 4., 'io'), (79, -6., 'io')])))
-        d = float(track(f, [(0, 5.0, 'io'), (10, 3.9, 'io'), (30, 3.4, 'io'), (46, 5.2, 'io'), (79, 5.6, 'io')])); ez = float(track(f, [(0, .25, 'io'), (30, -.35, 'io'), (46, .2, 'io'), (79, .35, 'io')]))
+        d = float(track(f, [(0, 5.0, 'io'), (10, 3.9, 'io'), (30, 3.0, 'io'), (46, 5.2, 'io'), (79, 5.6, 'io')])); ez = float(track(f, [(0, .25, 'io'), (30, -.35, 'io'), (46, .2, 'io'), (79, .35, 'io')]))
         e = mid + np.array([math.sin(az) * d, -math.cos(az) * d, ez]); s = self.shake(f)
         return Camera3D(e, mid, 1500., W, HH, cx=W / 2 + s[0], cy=HH / 2 + s[1], roll=.05 * math.sin(f * .09))
 
