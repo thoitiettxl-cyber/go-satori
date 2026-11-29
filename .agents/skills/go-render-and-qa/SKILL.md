@@ -38,7 +38,7 @@ Saturation fails first on wide, high shots where the grey ring floor fills the f
 Motion is the **median** over all frames. Shots drawn on twos with a still camera score about half of the same shot on ones. The original keeps its camera moving on every frame even in calm shots, so a calm shot should drift or push the camera on ones rather than hold.
 A film **passes** only if `qa.py film --mp4` prints PASS for every gate (the exit code is 0):
 1. **complete**: every shot in `film.py` rendered with exactly `n` frames.
-2. **no picture defects**: no frozen run with 14 or more undeclared frames (also at the cut). A hold must declare its whole range with `to=`, because a single EVENTS frame only covers itself ±1. Also no one-frame flash, no near-black/near-white frame. Impact frames, holds and whites are allowed on frames that EVENTS declares (`impact|hit|flash|white|black|hold|silence|still|freeze|cut`, or `to=` ranges).
+2. **no picture defects**: no frozen run with 14 or more undeclared frames (also at the cut). A hold must declare its whole range with `to=` on a picture kind (`hold silence still freeze white black stop flash impact`), because a single EVENTS frame only covers itself ±1. Also no one-frame flash, no near-black/near-white frame. Impact frames, holds and whites are allowed on frames that EVENTS declares (`impact|hit|flash|white|black|hold|silence|still|freeze|cut`, or `to=` ranges).
 3. **style inside the original band**, per shot, for the 4 metrics above.
 4. **loudness** -20..-12 LUFS integrated; **peak** ≤ -0.5 dBFS; **duration** = N/24 + 1 s (±1.2 s).
 5. **sync ≥ 80 %**: an audio onset within ±2 frames of each sounding event (hit block kick punch impact crater plant stomp land blow clash smash slam).

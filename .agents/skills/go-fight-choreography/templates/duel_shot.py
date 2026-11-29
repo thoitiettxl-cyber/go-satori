@@ -29,7 +29,8 @@ C0 = np.array([0., -22.])                                      # the flat of the
 # ONE table drives every blow: contact IK, smear, pressure ring + starburst, hit-stop, impact frame.  Retime a blow here (and its EVENTS row:
 # setup() asserts that every blow has an EVENTS row on the same frame, so a stale sound cannot slip through).  Keep blows on beats (multiples of 10).
 # (a foot reach bends the leg but does not move the body: keep the kicker within ~1 m hip-to-target with its x track)
-# frame: (attacker, limb 'R'|'L' (fist) or 'fR'|'fL' (foot: kicks, knees), target, target spot or None for a miss, push, body, smear (who, limb), ring (axis, size, kind) or None, hit-stop frames, impact n or None)
+# frame: (attacker, limb 'R'|'L' (fist) or 'fR'|'fL' (foot: the ANKLE goes to the target), target, target spot or None for a miss
+#        (a spot may be (name, (dx, dy, dz)) to offset it in metres: a knee strike = ('stomach', (0, 0, -.32)), the ankle a shin below, g1.py:133), push, body, smear (who, limb), ring (axis, size, kind) or None, hit-stop frames, impact n or None)
 BLOWS = {10: ('A', 'R', 'B', 'forearmL', .01, .5, ('A', 'armR'), ('x', .8, 'base'), 0, None),
          20: ('B', 'R', 'A', None, 0., 0., ('B', 'legR'), None, 0, None),
          30: ('A', 'R', 'B', 'chin', .03, .8, ('A', 'armR'), ('up', 1.3, 'gold'), 2, 3)}
@@ -82,9 +83,10 @@ class Shot:
         for h, (a, hand, t, spot, push, body, *_r) in BLOWS.items():
             if not spot or not h <= g <= h + 2: continue
             A, B = self.fig(a), self.fig(t)
+            p = B.spot(spot[0]) + np.asarray(spot[1], float) if isinstance(spot, tuple) else B.spot(spot)
             if hand in ('fL', 'fR'):                                                       # foot on target: the ankle reach of shots/g1.py:133-134
-                p = B.spot(spot); d = p - A.skel().pel; d = d / (np.linalg.norm(d) + 1e-9); A._reach = dict(A._reach); A._reach[hand] = dict(p=p + d * push, part='ankle', pole=UP)
-            else: hit(A, hand, B, spot, part='fist', push=push, body=body)
+                d = p - A.skel().pel; d = d / (np.linalg.norm(d) + 1e-9); A._reach = dict(A._reach); A._reach[hand] = dict(p=p + d * push, part='ankle', pole=UP)
+            else: hit(A, hand, B, p, part='fist', push=push, body=body)
 
     def contact_point(self, h):
         """world position of the solved fist at blow h, memoised.  F.spot(name, f) would re-evaluate the state WITHOUT the IK (0.7-1.0 m off)"""
@@ -144,7 +146,7 @@ class Shot:
         img = comp.over(img, under); img = comp.over(img, L)
         img = self.fx(img, cam, f, L)
         for h, b in BLOWS.items():
-            if b[9] is not None and f == h: q = self.fig(b[0]).info['fists'][b[1]]; img = ki.impact(img, b[9], float(q[0]), float(q[1]), subject=L, accent='#ffb01e')   # 1 frame (g1.py:155)
+            if b[9] is not None and f == h: q = self.fig(b[0]).info['feet'][b[1][1]] if b[1][0] == 'f' else self.fig(b[0]).info['fists'][b[1]]; img = ki.impact(img, b[9], float(q[0]), float(q[1]), subject=L, accent='#ffb01e')   # 1 frame (g1.py:155)
         if any(b[9] is not None and f == h + 1 for h, b in BLOWS.items()): img = img * .45 + rgb('#fff4e6') * .55; img = comp.over(img, L * .9)                                                 # flash frame (d2.py:234)
         return np.clip(img, 0, 4).astype(f32)
 
