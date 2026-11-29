@@ -52,6 +52,8 @@ class Shot:
         cv2.setNumThreads(2)
         self.zg = float(land.ground_z(*C0)); self.ring = arena.Ring(centre=C0, half=6., top=self.zg + .45, pal=LOOK); self.z0 = self.ring.top
         A = self.A = Fig('goku', 'clean', seed=1); B = self.B = Fig('vegeta', 'clean', seed=2)
+        # look: A looks at B's face (B.spot evaluates B's state).  Never let B ALSO look at A.spot(...): each state() calls the other's -> RecursionError.
+        # For the second fighter look at a point computed from A's key tracks instead (x=track(f, AX), z=ring top + 1.6).
         A.anim(lambda f: dict(pose=idle(seq(f, AK), f, .6), x=float(track(f, AX)), y=C0[1], z=self.z0, heading=R_, look=self.B.spot('face', f) if f > 2 else None))
         B.anim(lambda f: dict(pose=idle(self.loose(seq(f, BK), f), f, .6, seed=1), x=float(track(f, BX)), y=C0[1] + .05, z=self.z0 + float(track(f, BZ)), heading=L_))
         self._p = {}
@@ -79,9 +81,11 @@ class Shot:
 
     # ------------------------------------------------------------------ picture
     def back(self, f, cam):
-        g = on(f, 2)                                                                       # the place on twos (it costs ~1 s)
-        if g not in self._p: self._p.clear(); self._p[g] = self.ring.paint(land.ground(cam, g / 24., LOOK, moon=None).img.astype(f32), cam)
-        return self._p[g].copy()
+        # the place is painted with THIS frame's camera, every frame (~1 s): figures may hold on twos, the world under a moving camera may not,
+        # or the feet slide against the ground by one frame of camera motion (shots/d2.py:172-176 and g1.py back() re-render per frame too).
+        # Only a camera that holds still may reuse a cached plate (the f4.py:28-31 idiom).
+        if f not in self._p: self._p.clear(); self._p[f] = self.ring.paint(land.ground(cam, f / 24., LOOK, moon=None).img.astype(f32), cam)
+        return self._p[f].copy()
 
     def frame(self, f):
         cam = self.camera(f); img = self.back(f, cam)

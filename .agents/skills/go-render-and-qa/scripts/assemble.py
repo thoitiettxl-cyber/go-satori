@@ -5,7 +5,8 @@ audio/score.json that crash without lyric lines: tools/film.py:36-39, tools/srt.
 import sys, os, argparse, subprocess
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import film as FM
-from tools.bins import FF, FP
+BIN = lambda n: next((p for p in ('.mm/env/bin/' + n, '.mm/env/bin/' + n + '.exe') if os.path.exists(p)), n)      # same rule as tools/film.py: the conda env if present, else PATH
+FF, FP = BIN('ffmpeg'), BIN('ffprobe')
 
 ap = argparse.ArgumentParser(); ap.add_argument('--out', default='dist/film.mp4'); ap.add_argument('--crf', default='16'); ap.add_argument('--wav', default='out/soundtrack.wav'); ap.add_argument('--tail', type=float, default=1.0)
 a = ap.parse_args(); bad = []

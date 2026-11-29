@@ -28,7 +28,17 @@ Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 fra
 - 91 named poses (`sorted(db.h3_pose.POSES)`, verified): fight set `guard contra stance_goku stance_vegeta crouch launch lunge punch_wind punch_hit punch_follow jab uppercut gut_punch elbow backfist palm shove kick_wind kick kick_side kick_spin knee axe_up block_high block_cross block_back duck lean_back slip hit_gut hit_head hit_up hit_spin thrown swung tumble fall stagger land land_settle slide brace_back power ...`, air set `hover hover_guard fly fly_punch fly_both fly_bank dive rise dive_punch leap tuck air_kick hang_back`.
 - Change a named pose: `P('uppercut', root=(0,0,.02), pel=(-10,0,0), hR=(-.1,.5,.78))`. Keys (`db/h3_pose.py:1-12`): `root` = pelvis offset in fractions of H; `body pel wst cst nck hed` = (pitch, roll, yaw) degrees; `hL hR` = wrist target in arm lengths from the shoulder; `fL fR` = ankle target; `gL gR` = hand shape (`fist open flat ...`); `air=1` lets the feet hang. `mirror(p)` swaps sides. The g4 key list (`shots/g4.py:14-29`) shows the level of detail the original reaches.
 - Heading: `-pi/2` looks +X (screen right for a camera at -Y), `+pi/2` looks -X (`db/hero3.py:4`). Place fighters about 1.2-1.5 m apart for punches. `hit()` moves the body up to .16 H toward the target and stops short beyond that, without error (`db/h3_pose.py:170-181`).
-- Contact spots: `stomach solar chest back chin cheekL cheekR forehead face` plus per side `fist palm wrist elbow shoulder knee hip forearm ankle sole toe` (`db/h3_pose.py:276-296`). `hit(A, 'R', B, 'chin', part='fist', push=.03, body=.8)`: `push` = metres the fist sinks in, `body` = how far A's body follows.
+- Contact spots on the target: `stomach solar chest back chin cheekL cheekR forehead face` plus per side `fist palm wrist elbow shoulder knee hip forearm ankle sole toe` (`db/h3_pose.py:276-296`). `hit(A, 'R', B, 'chin', part='fist', push=.03, body=.8)`: `push` = metres the fist sinks in, `body` = how far A's body follows.
+- `part=` (the hitter's hand point) accepts only the HOLD keys `wrist fist palm finger back edge cup` (`db/h3_pose.py:133`). `part='elbow'` is a KeyError. For an elbow or a backfist use `part='back'`. For kicks and knees set the foot target yourself: `A._reach = dict(fR=dict(p=..., part='ankle', pole=...))` (`shots/g1.py:133-134`).
+- **Which limb strikes** in each named pose (read from `POSES`; `mirror(p)` swaps it):
+  | limb | poses |
+  |---|---|
+  | left hand | `jab` |
+  | right hand | `punch_hit punch_follow uppercut gut_punch backfist palm shove dive_punch`, and `elbow` (right elbow) |
+  | right hand, upward | `fly_punch` |
+  | right leg | `kick kick_side kick_spin knee axe_up air_kick` (wind-up: `kick_wind`; `punch_wind` draws the right hand back) |
+- Height difference: `hit()` can shift the hitter by at most 0.16·H (`db/h3_pose.py:170-181`). Against a much taller fighter (Piccolo 2.12 m vs Goku 1.76 m), an uppercut to the chin needs a jump: key the hitter's z with a `track()` that lifts it 0.3-0.6 m into the contact.
+- Lying down: in `lie` (and `fall` at the end) the pelvis sits about `hipz·H` above the root, so the body floats. Lower the figure's z by about `-hipz·H` (≈ -1.1 m for Piccolo, -0.9 m for Goku), or use `pivot='pelvis'` with the pelvis height you want. A cape still goes through the floor: point the cloth's down-vector backwards through `Fig._fx['down']`, or frame the cape out.
 
 ## 3. Shot recipe (what the template does, in order, inside `frame(f)`)
 1. `cam = self.camera(f)` (orbit + shake via cx, cy).
@@ -41,6 +51,7 @@ Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 fra
 8. `EVENTS` rows for every contact, whoosh, landing (go-sound-and-music).
 
 ## 4. Variety across a film
+- **Plan the cameras before posing.** List one camera setup per shot (azimuth, elevation, distance, focal). A film uses at least 3 distinct setups: a wide (both fighters full figure, the ring readable), a close (a face fills about 1/4 of the frame height, `head_s` ≥ 60 in `qa.py probe`; the original's g1 contact frames measure 77-92), and a low or high angle (elevation ±20° or more, as in g1's `ek` keys from -68° to +12°). A film that is all side-on medium-wide reads like a game replay even when every QA gate passes.
 - Do not reuse the same impact n twice in a row. Alternate who attacks. Mix a block, an evasion (`duck`, `slip`, `lean_back`), a grab/throw (`grab`, `hold`, `thrown`) and a hit inside each 80 frames. g4 has 7 evasions on 7 beats and still reads, because each one is a different pose seen from a different azimuth.
 - Hits need a reaction: `hit_gut` / `hit_head` / `hit_up` / `stagger` on the victim, 1-3 frames after the contact, eased `'out'`.
 
@@ -52,6 +63,8 @@ uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot>
 Good means: the fist or foot visibly touches the target on the contact frame (no gap; `hit()` was applied to that `g`); the reaction pose follows within 3 frames; the smear appears only before the contact; one impact frame per decisive blow; and every blow has an EVENTS row on the same frame.
 
 ## Traps
+- Two fighters that `look` at each other through `B.spot(...)` / `A.spot(...)` recurse forever: each `state()` evaluates the other's. One of them must look at a point computed from key tracks (see the comment in the template's `setup`).
+- The place must be painted with the current frame's camera on every frame while the camera moves. If the plate is held on twos and the camera is not, the feet slide by one frame of camera motion. Hold the camera too, or re-paint. An earlier version of the template had this bug.
 - A contact set in `setup()` or in the `anim` lambda is lost. Apply it in `frame()` after `.at()` (`db/hero3.py:75`).
 - Jumping a pose between f-4 and f whips cloth, hair and tail, because secondary motion reads `skel(f-1..f-4)` (`db/hero3.py:102-112`). Call `.at(g)` with the held drawing frame, not f.
 - `G._reach = dict(...)` (used for kicks/knees in `shots/g1.py:133`) is also reset per frame.
