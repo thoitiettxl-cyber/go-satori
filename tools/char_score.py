@@ -7,12 +7,13 @@ import numpy as np, cv2
 CLASSES = ('gi', 'blue', 'skin', 'white', 'gold')
 
 
-def classes(rgb):
+def classes(rgb, char='goku'):
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV_FULL).astype(np.float32); h, s, v = hsv[..., 0] * 360 / 256, hsv[..., 1] / 255, hsv[..., 2] / 255
     gi = (h >= 8) & (h <= 34) & (s >= .62) & (v >= .35)
     skin = (h >= 4) & (h <= 40) & (s >= .12) & (s < .62) & (v >= .45)
     blue = (h >= 200) & (h <= 240) & (s >= .35) & (v >= .2)
-    white = (s < .14) & (v >= .62); gold = (h > 36) & (h <= 60) & (s >= .40) & (v >= .45)              # Vegeta's armour, gloves, boots / pads and boot tips
+    white = (s < .14) & (v >= .62); gold = (h > (26 if char == 'vegeta' else 36)) & (h <= 60) & (s >= .40) & (v >= .45)
+    if char == 'vegeta': gi = gi & ~gold                                     # Vegeta wears no gi: an orange-ish pixel is armour shadow (#9c6626, hue ~32)              # Vegeta's armour, gloves, boots / pads and boot tips
     ink = (v < .30) & (s < .65)
     return dict(gi=gi, blue=blue, skin=skin, white=white, gold=gold), ink
 
@@ -35,8 +36,8 @@ def widths(mask):
     return 2. * float(m.sum()) / max(P, 1.)
 
 
-def score_view(rgb, a, head=None, dbg=None):
-    fig = a > 240; area = int(fig.sum()); cl, ink = classes(rgb); res = {}
+def score_view(rgb, a, head=None, dbg=None, char='goku'):
+    fig = a > 240; area = int(fig.sum()); cl, ink = classes(rgb, char); res = {}
     near_ink = cv2.dilate(ink.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; specks = 0; amax = .0005 * area
     for k in CLASSES:
         m = cl[k] & fig & ~near_ink; m = cv2.erode(m.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
@@ -66,6 +67,7 @@ def score_view(rgb, a, head=None, dbg=None):
 REFS = dict(goku=dict(face=('face_34.png', None), stand=('turnaround.jpg', 1), action=('action_punch.png', None)),
             vegeta=dict(face=('face_34.jpg', None), stand=('turnaround.jpg', 1), action=('action_punch.jpg', None)))
 R7BAR = dict(face=.40, stand=.40, action=.40)
+R5BAR = dict(goku=(7.0, 7.5), vegeta=(6.8, 7.2))                       # look/toei/RUBRIC.md R5
 
 
 def ref_mask(img, pick=None):
@@ -83,12 +85,18 @@ def _band(m, d):
     m8 = m.astype(np.uint8); return m & ~(cv2.erode(m8, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * d + 1, 2 * d + 1))) > 0)
 
 
+def _shift(m, dx, dy):
+    """m moved by (dx, dy) px, the uncovered strip False (np.roll would wrap the far edge round)"""
+    o = np.zeros_like(m); h, w = m.shape
+    o[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = m[max(0, -dy):h + min(0, -dy), max(0, -dx):w + min(0, -dx)]; return o
+
+
 def _best(R, V, M, win, sh, d):
     """best boundary IoU of render mask M with ref mask R (valid where V, minus a d band at V's own edge) inside win, over shifts of R up to sh = (dx, dy)"""
     x0, y0, x1, y1 = win; best = (0., 0, 0); bm = _band(M[y0:y1, x0:x1], d); st = lambda n: sorted(set([0] + list(range(-n, n + 1, max(1, n // 6)))))
     for dy in st(sh[1]):
         for dx in st(sh[0]):
-            r = np.roll(np.roll(R, dy, 0), dx, 1)[y0:y1, x0:x1]; v = np.roll(np.roll(V, dy, 0), dx, 1)[y0:y1, x0:x1]; v = cv2.erode(v.astype(np.uint8), np.ones((2 * d + 1, 2 * d + 1), np.uint8)) > 0
+            r = _shift(R, dx, dy)[y0:y1, x0:x1]; v = _shift(V, dx, dy)[y0:y1, x0:x1]; v = cv2.erode(v.astype(np.uint8), np.ones((2 * d + 1, 2 * d + 1), np.uint8)) > 0
             br = _band(r, d); i = (br & bm & v).sum(); u = ((br | bm) & v).sum()
             if u and i / u > best[0]: best = (float(i / u), dx, dy)
     return best
@@ -112,7 +120,7 @@ def r7(M, view, refimg, pick=None, rmk=None, mk=None):
 
 def r7_sheet(M, R, V, win, dx, dy):
     """overlay: render only red, reference only blue, both grey"""
-    R = np.roll(np.roll(R, dy, 0), dx, 1); x0, y0, x1, y1 = win; o = np.full(M.shape + (3,), 255, np.uint8); o[R & ~M] = (220, 120, 40); o[M & ~R] = (40, 40, 220); o[M & R] = (120, 120, 120); o[~np.roll(np.roll(V, dy, 0), dx, 1)] //= 2
+    R = _shift(R, dx, dy); x0, y0, x1, y1 = win; o = np.full(M.shape + (3,), 255, np.uint8); o[R & ~M] = (220, 120, 40); o[M & ~R] = (40, 40, 220); o[M & R] = (120, 120, 120); o[~_shift(V, dx, dy)] //= 2
     return o[y0:y1, x0:x1]
 
 
@@ -150,7 +158,8 @@ def main():
             p = f'{dr}/{v}.png'
             if not os.path.exists(p): continue
             rgb = cv2.imread(p)[..., ::-1].copy(); al = cv2.imread(f'{dr}/{v}_a.png', 0); hp = f'{dr}/{v}_head.json'; dbg = np.zeros(al.shape, bool)
-            hj = json.load(open(hp)) if os.path.exists(hp) else None; out[v] = score_view(rgb, al, hj, dbg); char = a.char or os.path.basename(dr.rstrip('/')).split('_')[0]
+            hj = json.load(open(hp)) if os.path.exists(hp) else None; char = a.char or (hj or {}).get('char') or os.path.basename(dr.rstrip('/')).split('_')[0]          # the lab writes char into <view>_head.json
+            out[v] = score_view(rgb, al, hj, dbg, char); out['char'] = char
             if char in REFS and hj and 'eye' in hj:
                 fn, pick = REFS[char][v]; ri = cv2.imread(f'refs/{char}/{fn}'); mks = json.load(open(f'refs/{char}/marks.json')) if os.path.exists(f'refs/{char}/marks.json') else {}
                 if ri is not None: out[v]['r7'], ov = r7(al > 127, v, ri, pick, mks.get(fn), hj); cv2.imwrite(f'{dr}/{v}_r7.jpg', r7_sheet(al > 127, *ov))
@@ -158,9 +167,10 @@ def main():
             q = rgb[..., ::-1].copy() // 2 + 60; q[cv2.dilate(dbg.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0] = (0, 0, 255); cv2.imwrite(f'{dr}/{v}_specks.jpg', q)
         if j < len(a.heads): out['heads'] = a.heads[j]
         json.dump(out, open(f'{dr}/score.json', 'w'), indent=1)
-        print('==', dr, '' if 'heads' not in out else f"R5 heads={out['heads']} {'PASS' if 7.0 <= out['heads'] <= 7.5 else 'FAIL'}")
+        lo, hi = R5BAR.get(out.get('char'), R5BAR['goku'])
+        print('==', dr, '' if 'heads' not in out else f"R5 heads={out['heads']} {'PASS' if lo <= out['heads'] <= hi else 'FAIL'} ({lo}-{hi})")
         for v, r in out.items():
-            if v == 'heads': continue
+            if v in ('heads', 'char'): continue
             m = r['mat']; t = ' '.join(f"{k}:{m[k]['tones']}t/{m[k]['grad']}" for k in CLASSES if m[k]['tones'] is not None)
             ok1 = all(m[k]['tones'] <= 2 for k in CLASSES if m[k]['tones'] is not None); ok2 = all(m[k]['grad'] <= .03 for k in CLASSES if m[k]['grad'] is not None)
             q7 = r.get('r7'); r7s = '' if q7 is None else f"  R7 iou={q7} {'PASS' if q7 >= R7BAR[v] else 'FAIL'}"

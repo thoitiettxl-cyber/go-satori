@@ -16,10 +16,10 @@ Branch `thoitiettxl-cyber/char-aesthetics`. The spike is opt-in and reversible. 
 Reproduce:
 
 ```bash
-python tools/char_lab.py --out qa/char_lab/before
-python tools/char_lab.py --style toei --out qa/char_lab/after
-python tools/char_score.py qa/char_lab/before qa/char_lab/after --heads 6.9 7.35
-python tools/char_sheet.py
+python tools/char_lab.py --char goku --out qa/char_lab/goku_before
+python tools/char_lab.py --char goku --style toei --out qa/char_lab/goku_toei
+python tools/char_score.py qa/char_lab/goku_before qa/char_lab/goku_toei --char goku
+python tools/char_sheet.py --char goku        # reads qa/char_lab/goku_before and goku_toei by default
 ```
 
 ## Diagnosis, ranked by visual impact (paths are at the base commit 26f28f9)

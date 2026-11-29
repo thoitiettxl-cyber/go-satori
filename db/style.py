@@ -10,6 +10,9 @@
   body     model-sheet proportions per character (BODY below): taller in heads, broader shoulders, bigger hands; costume tweaks (SPEC)
   hair     Goku: the TOEI clump set fanned to the picture plane; Vegeta: TOEI flame of 7 tall spikes with a sharp M hairline
   face     bigger angular eyes, heavy lids, small pupils, broader jaw (Goku); scowl, one shadow plane (Vegeta)
+
+'d2' (see db/d2fig.py): hero3 figures that have a 2-D model-sheet spec (chars/d2/) are drawn as that 2-D puppet, posed by the 3-D skeleton each frame.
+Any style other than '' keeps its character caches apart: key() below.
 """
 NAME = ''
 
@@ -24,3 +27,14 @@ def set(name=''):
 
 
 def toei(): return NAME == 'toei'
+
+
+def d2(): return NAME == 'd2'
+
+
+def key(p):
+    """cache path of a drawn CHARACTER layer under the current style: unchanged for the film as cut, '<stem>.<style><ext>' otherwise,
+    so a preview never writes its figures under the film's cache keys (Devin Review on PR #2)"""
+    if not NAME: return p
+    import os
+    s, e = os.path.splitext(p); return f'{s}.{NAME}{e}'

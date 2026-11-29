@@ -59,7 +59,7 @@ def main():
         if a.only and name not in a.only.split(','): continue
         t = time.time(); L = F.draw(cam, 0, light=LIGHT, pal='day', **kw); im = comp.to8(np.clip(card(L), 0, 1), 0)
         cv2.imwrite(f'{a.out}/{name}.png', im[..., ::-1]); cv2.imwrite(f'{a.out}/{name}_a.png', np.clip(L[..., 3] * 255 + .5, 0, 255).astype(np.uint8)); hi = F.info.get('head') or {}
-        json.dump(dict(x=hi.get('x'), y=hi.get('y'), s=hi.get('s'), heads=F.body.get('heads'), err=getattr(F, 'head_error', None), **marks(F, cam)), open(f'{a.out}/{name}_head.json', 'w'))
+        json.dump(dict(char=a.char, x=hi.get('x'), y=hi.get('y'), s=hi.get('s'), heads=F.body.get('heads'), err=getattr(F, 'head_error', None), **marks(F, cam)), open(f'{a.out}/{name}_head.json', 'w'))
         print(name, '%.1fs' % (time.time() - t)); ims.append(cv2.resize(im[..., ::-1], (960, 540), interpolation=cv2.INTER_AREA))
     if len(ims) == 3:
         cv2.imwrite(f'{a.out}/sheet.png', np.vstack([np.hstack(ims[:2]), np.hstack([ims[2], np.zeros_like(ims[2])])])); print(f'{a.out}/sheet.png')

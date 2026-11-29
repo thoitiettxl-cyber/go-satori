@@ -2,7 +2,7 @@
 24: the wind-chime stops dead, every head turns; 25-31 the four stars go out one by one; the ball, dark, comes to the match circle (960, 486) r 208 at 37 and stays."""
 import numpy as np, cv2, math, os
 from scipy.interpolate import PchipInterpolator
-from db import W, H, comp
+from db import W, H, comp, style
 from db.paint import f32, smooth
 from db.cam import Camera3D
 from db.ink import Cel, spl
@@ -72,7 +72,7 @@ class Shot:
               (32, 'glow_dead', dict(note='near silence')), (36, 'violet', dict(size=.2, note='one low note begins; leads into c1')), (37, 'match', dict(note='circle (960,486) r 208'))]
 
     def setup(self):
-        self.D = Dusk().setup(); p = f'cache/b5_sil_v{VER}.npz'; self.keys = list(range(0, 30, 2))
+        self.D = Dusk().setup(); p = style.key(f'cache/b5_sil_v{VER}.npz'); self.keys = list(range(0, 30, 2))
         if os.path.exists(p): z = np.load(p); self.sil = {int(k[1:]): z[k] for k in z.files}
         else:
             cam = _cam(); self.sil = {}

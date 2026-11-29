@@ -23,6 +23,7 @@ Ink: one thick outer contour around the whole silhouette (OUT x height px), thin
 import math, importlib.util, os
 import numpy as np, cv2, cairo
 from .ink import Cel, spl
+from .paint import rgb
 from . import W, H
 
 INK = '#0b090d'; OUT = .0046; INNER = .0019
@@ -50,19 +51,25 @@ class Puppet:
 
     # ---------------------------------------------------------------- rig
     def xforms(self, pose=None):
-        """bone -> (2x2 A, t): world = A @ rest + t, FK from the roots"""
+        """bone -> (2x2 A, t): world = A @ rest + t, FK from the roots.  A bone's scale (foreshortening) squashes only its own parts along the
+        bone (joint -> first child joint); its children keep their size and hang from the moved child joint (no compounding down the limb)"""
         pose = pose or {}; out = {}
 
         def go(n, A, t):
             par, j = self.bones[n]; j = np.asarray(j, float); q = pose.get(n, (0.,)); a = math.radians(q[0]); s = q[1] if len(q) > 1 else 1.
-            jw = A @ j + t; A2 = A @ _rot(a) * s; t2 = jw - A2 @ j; out[n] = (A2, t2)
-            for c in self.kids.get(n, []): go(c, A2, t2)
+            jw = A @ j + t; R = A @ _rot(a); kids = self.kids.get(n, []); S = np.eye(2)
+            if s != 1. and kids:
+                u = np.asarray(self.bones[kids[0]][1], float) - j; u /= np.linalg.norm(u) + 1e-9; S = np.eye(2) + (s - 1.) * np.outer(u, u)
+            A2 = R @ S; t2 = jw - A2 @ j; out[n] = (A2, t2)
+            for c in kids:
+                jc = np.asarray(self.bones[c][1], float); go(c, R, A2 @ jc + t2 - R @ jc)
         for r in self.kids.get(None, []): go(r, np.eye(2), np.zeros(2))
         return out
 
-    def fit(self, pts, scale=False):
-        """pose from target joint positions pts {bone: (x, y)} in rest units (as many bones as known): each bone turns so that its first
-        child with a target lies on the line joint -> child target; scale=True also stretches it to the target length (foreshortening)"""
+    def fit(self, pts, scale=False, unit=1., smin=.35, smax=1.15):
+        """pose from target joint positions pts {bone: (x, y)} (as many bones as known): each bone turns so that its first child with a
+        target lies on the line joint -> child target; scale=True also sets the bone's length to the target length / unit (target units per
+        rest unit, e.g. px per spec unit), clamped to [smin, smax] (foreshortening)"""
         pose = {}; acc = {None: 0.}; order = []
 
         def walk(n):
@@ -74,7 +81,7 @@ class Puppet:
             if n not in pts or not kids: pose[n] = (0.,); acc[n] = acc[par]; continue
             c = kids[0]; r0 = np.asarray(self.bones[c][1], float) - np.asarray(j, float); r1 = np.asarray(pts[c], float) - np.asarray(pts[n], float)
             a = math.degrees(math.atan2(r1[1], r1[0]) - math.atan2(r0[1], r0[0])) - acc[par]; a = (a + 180) % 360 - 180
-            pose[n] = (a, float(np.linalg.norm(r1) / max(1e-6, np.linalg.norm(r0)))) if scale else (a,); acc[n] = acc[par] + a
+            pose[n] = (a, float(np.clip(np.linalg.norm(r1) / unit / max(1e-6, np.linalg.norm(r0)), smin, smax))) if scale else (a,); acc[n] = acc[par] + a
         return pose
 
     # ---------------------------------------------------------------- drawing
@@ -86,23 +93,44 @@ class Puppet:
     def _open(self, P, A, t, k_px, o, poly=False):
         P = np.asarray(P, float); return ((P if poly else spl(P, closed=False, n=8)) @ A.T + t) * k_px + o
 
-    def draw(self, h=900, at=(W / 2, H * .92), pose=None, w=W, hh=H, ink=None, out=None, inner=None):
-        """premultiplied float RGBA of the canvas (hh, w, 4); h = figure height in px; at = screen position of FEET"""
+    def order(self, lift=(), sink=()):
+        """PARTS in draw order: parts whose group g is in lift move just after the last part of group 'torso' (an arm that crosses in front of
+        the body), groups in sink move just before the first 'torso' part (an arm behind it)"""
+        P = list(self.parts); g = lambda p: p.get('g')
+        if not (lift or sink) or not any(g(p) == 'torso' for p in P): return P
+        up = [p for p in P if g(p) in lift]; dn = [p for p in P if g(p) in sink]; rest = [p for p in P if g(p) not in lift and g(p) not in sink]
+        i0 = min(i for i, p in enumerate(rest) if g(p) == 'torso'); i1 = max(i for i, p in enumerate(rest) if g(p) == 'torso') + 1
+        return rest[:i0] + dn + rest[i0:i1] + up + rest[i1:]
+
+    def bbox(self, h=900, at=(W / 2, H * .92), pose=None, flip=False):
+        """screen box (x0, y0, x1, y1) of all part outlines, before ink"""
+        k_px = h / self.height; X = self.xforms(pose); o = np.asarray(at, float) - self.feet * k_px
+        Q = np.vstack([self._shape(p['p'], p.get('k'), *X[p['b']], k_px, o) for p in self.parts])
+        if flip: Q[:, 0] = 2 * at[0] - Q[:, 0]
+        return float(Q[:, 0].min()), float(Q[:, 1].min()), float(Q[:, 0].max()), float(Q[:, 1].max())
+
+    def draw(self, h=900, at=(W / 2, H * .92), pose=None, w=W, hh=H, ink=None, out=None, inner=None, tint=None, light=None, lift=(), sink=(), flip=False):
+        """premultiplied float RGBA of the canvas (hh, w, 4); h = figure height in px; at = screen position of FEET.
+        tint = (mul, shmul, litmul) rgb 0..1 multipliers for base / shadow / highlight (a shot's colour script); light = screen direction the
+        key light comes from (default the spec's LIGHT); lift / sink = part groups drawn in front of / behind the torso; flip = mirror about at[0]"""
         ink = ink or getattr(self.S, 'INK', INK); out = out or getattr(self.S, 'OUT', OUT); inner = inner or getattr(self.S, 'INNER', INNER)                 # the spec may set its own line widths
         k_px = h / self.height; X = self.xforms(pose); o = np.asarray(at, float) - self.feet * k_px
-        cel = Cel(w, hh, 0, 0, ss=2); wi = max(.8, inner * h); wo = max(1.6, out * h); L = self.light
-        for i, p in enumerate(self.parts):
-            A, t = X[p['b']]; col = self.pal[p['c']]; S = self._shape(p['p'], p.get('k'), A, t, k_px, o)
+        cel = Cel(w, hh, 0, 0, ss=2); wi = max(.8, inner * h); wo = max(1.6, out * h)
+        L = self.light if light is None else np.asarray(light, float) / (np.linalg.norm(light) + 1e-9)
+        fx = (lambda Q: np.c_[2 * at[0] - Q[:, 0], Q[:, 1]]) if flip else (lambda Q: Q)
+        tc = (lambda c, k: c) if tint is None else (lambda c, k: tuple(float(v) for v in np.clip(np.asarray(rgb(c))[:3] * np.asarray(tint[k])[:3], 0, 1)))
+        for i, p in enumerate(self.order(lift, sink)):
+            A, t = X[p['b']]; col = [tc(c, k) for k, c in enumerate(self.pal[p['c']])]; S = fx(self._shape(p['p'], p.get('k'), A, t, k_px, o))
             cel.fill(S, col[0])
             d = p.get('sh', .02)
             if d:                                                                        # lit = the part shifted toward the light, inside the part; the rest is the shadow
                 cel.clip(S); cel.fill(S, col[1]); cel.fill(S + L * d * h, col[0]); cel.unclip()
-            for q in p.get('shp', []): cel.shade(self._shape(q, 'all' if p.get('shk') == 'all' else (), A, t, k_px, o), col[1], within=S)
+            for q in p.get('shp', []): cel.shade(fx(self._shape(q, 'all' if p.get('shk') == 'all' else (), A, t, k_px, o)), col[1], within=S)
             for q in p.get('hi', []):
-                if len(col) > 2: cel.shade(self._shape(q, 'all', A, t, k_px, o), col[2], within=S)
-            if p.get('ink', 1): cel.line(np.vstack([S, S[:1]]), wi, ink, taper=(.02, .02), press=.30, seed=i, tremor=.15, closed=True)
+                if len(col) > 2: cel.shade(fx(self._shape(q, 'all', A, t, k_px, o)), col[2], within=S)
+            if p.get('ink', 1): cel.line(np.vstack([S, S[:1]]), wi, ink, taper=(.02, .02), press=.30, seed=self.parts.index(p), tremor=.15, closed=True)          # seeds follow the part, not its draw slot: no boiling when the order changes
             for j, q in enumerate(p.get('lines', [])):
-                cel.line(self._open(q, A, t, k_px, o, p.get('lk') == 'all'), wi * p.get('lw', 1.1), ink, taper=(.35, .35), press=.3, seed=97 * i + j, tremor=.15)
+                cel.line(fx(self._open(q, A, t, k_px, o, p.get('lk') == 'all')), wi * p.get('lw', 1.1), ink, taper=(.35, .35), press=.3, seed=97 * self.parts.index(p) + j, tremor=.15)
         img = cel.rgba(); m = (img[..., 3] > .5).astype(np.uint8)
         cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         for j, c in enumerate(cs):                                                       # one thick outer contour round the silhouette (round joins: no spurs at sharp tips),
@@ -132,6 +160,7 @@ def spiky(c, tips, depth=.42, lean=0., wide=.5):
 def rig_pose(spec, fig, cam, f=0, scale=False):
     """approach C: the pose of a db.hero3 figure (any POSES entry, any camera) as a puppet pose, through spec.HERO3 = {bone: hero3 joint}
     (joints: pelvis chest neck head shL elL wrL hpL knL anL and R); returns (pose, points)"""
+    if not hasattr(spec, 'HERO3'): raise ValueError('spec %s has no HERO3 = {bone: hero3 joint} map, so a hero3 pose cannot drive it' % getattr(spec, '__name__', spec))
     pts = hero3_points(fig, cam, f); m = {b: pts[j] for b, j in spec.HERO3.items() if j in pts}; return Puppet(spec).fit(m, scale), m
 
 
