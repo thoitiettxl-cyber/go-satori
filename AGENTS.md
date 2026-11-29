@@ -24,7 +24,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Wordless voices | `node audio/voice_wordless.mjs` | fails on Windows (`ENOENT C:\C:\...`); ran with a test-only shim, 45 s (`docs/DEVELOPMENT.md`) |
 | Band | `node audio/band.mjs all` | yes, 753 s |
 | Mix | `node --expose-gc audio/mix.mjs` -> `out/soundtrack.wav` | yes, 379 s, -14.05 LUFS |
-| Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | yes, both forms with only h5 rendered, 27 s each |
+| Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | `FORCE=1` forms yes (only h5 rendered, 27 s each). Standard form without `FORCE` [?]: it needs all 41 `out/<id>.mkv`; with h5 only it exits 1 by design |
 | Checks | `node audio/band.mjs check`, `node audio/sfx_lib.mjs list`, `$P -m chars.goku_qa sheet`, `$P tools/pops.py dist/go.mp4` | all yes |
 | Test / lint | none exist | - |
 

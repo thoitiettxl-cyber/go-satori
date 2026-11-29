@@ -183,7 +183,7 @@ Nội dung `allow.txt` (mỗi dòng một tên): `thoitiettxl-cyber/go-satori ou
 
 ## 8. Review trên PR và cách xử lý
 
-Devin Review nêu 8 điểm. Tôi kiểm từng điểm với code; cả 8 đều đúng và đã sửa trong commit sau:
+Vòng review đầu (trên `a762e55`) nêu 8 điểm. Tôi kiểm từng điểm với code; cả 8 đều đúng và đã sửa trong commit sau:
 
 1. Placeholder `audio/...` làm hỏng script kiểm path trên Linux: đã sửa (xem mục 7).
 2. `FORCE=1` không kèm `--out` sẽ ghi đè `dist/go.mp4` bằng bản cắt thiếu: docs giờ dùng `--out dist/preview.mp4`. Đã chạy thử, exit 0 trong 27 s, md5 của `dist/go.mp4` không đổi.
@@ -193,6 +193,11 @@ Devin Review nêu 8 điểm. Tôi kiểm từng điểm với code; cả 8 đề
 6. `events.py` exit 0 nhưng có thể đang dùng event cũ: định nghĩa xong giờ yêu cầu không có dòng `kept last good events`.
 7. Dấu `|` không escape làm vỡ bảng: đã escape 4 chỗ.
 8. Stem band không ghi atomic: sửa DECISIONS và CONVENTIONS (`audio/band.mjs:172` ghi thẳng file).
+
+Vòng review thứ hai (trên `17ba464`) nêu thêm 2 điểm, cả hai đúng, đã sửa:
+
+9. Dòng Assemble trong AGENTS.md ghi "yes" nhưng chỉ dạng `FORCE=1` đã chạy: giờ ghi rõ dạng chuẩn là [?], vì nó cần đủ 41 shot.
+10. Phạm vi `stemGuard` mô tả sai: nó kiểm cả stem band lẫn vox, nhưng chỉ quanh lần đọc đầu (`audio/mix.mjs:83`); `vox_scream` được đọc lại sau đó (`audio/mix.mjs:90`). Đã sửa DECISIONS và GOTCHAS.
 
 ## 9. PR
 

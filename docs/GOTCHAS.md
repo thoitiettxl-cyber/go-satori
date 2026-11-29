@@ -62,7 +62,7 @@ Consequence [S]: editing the timeline or cast without also editing these places,
 - `tools/render.py:1` documents `--every 1`, but the parser has no such flag (`tools/render.py:21`); passing it exits 2 with `unrecognized arguments: --every 1` (run 2026-11-29).
 - Header drift in `audio/`: `audio/voice.mjs:1` says the stems are 116.667 s, but the buffer is `2848 / 24` s = 118.667 s (`audio/voice.mjs:6`); `audio/cues.mjs:1` says it writes `out/cue_list.txt`, but only `audio/mix.mjs:60` writes that file.
 - `tools/film.py --assemble` exits 1 if any shot is missing or has the wrong frame count, unless env `FORCE` is set (`tools/film.py:34`). With `FORCE` and no `--out`, the incomplete cut overwrites `dist/go.mp4` (default `--out`, `tools/film.py:25`); use `--out dist/preview.mp4` for previews.
-- `audio/mix.mjs` refuses stems younger than 15 s or that change during the mix (`stemGuard`, `audio/mix.mjs:80`); `--unsafe` bypasses (`audio/mix.mjs:1`).
+- `audio/mix.mjs` refuses stems younger than 15 s or that changed during its initial reads (`stemGuard`, `audio/mix.mjs:80,83`; the scream stem is re-read later, `audio/mix.mjs:90`). Do not render stems while a mix runs; `--unsafe` bypasses (`audio/mix.mjs:1`).
 - `db/sumi.py:639` imports `.manga`, which does not exist in `db/`; the function holding it has no caller [S: grep for callers found none].
 - Unused legacy copies: `audio/voice_tract_v1.mjs` (no importer found by grep), `audio/v1/` (imported only by `audio/voice_test.mjs`), `db/fig_sdf.py` (only `chars/kid.py` imports it).
 - `README.md` lists `--jobs 4`; `tools/film.py` defaults to `--jobs 14` (`tools/film.py:25`) and `tools/render.py` to 5 (`tools/render.py:21`). Each job is a full Python process with its own plates [S].
