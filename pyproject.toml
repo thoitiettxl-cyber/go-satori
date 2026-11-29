@@ -1,0 +1,17 @@
+[project]
+name = "go-satori"
+version = "0.1.0"
+description = "GO: a pure-code anime fan film (picture in Python)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+    "pycairo",
+    "scipy",
+    "pillow",
+    "numba",
+    "soundfile",
+]
+
+[tool.uv]
+package = false
