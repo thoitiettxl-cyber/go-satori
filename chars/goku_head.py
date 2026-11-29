@@ -43,7 +43,10 @@ class GHead(Head):
         return g(-.590, .055, .17, .024) + g(-.712, .048, .15, .020) - g(-.650, .022, .16, .008) - g(-.800, .050, .2, .020) + g(-.925, .075, .24, .036) + g(.17, .07, .42, .030) - g(.055, .06, .16, .035)
 
     def P3(self, Q):
-        Q = np.array(Q, float); Q[..., 1] = np.where(Q[..., 1] < -.12, -.12 + (Q[..., 1] + .12) * .925, Q[..., 1])          # the lower face a touch shorter than the master head
+        Q = np.array(Q, float)
+        if _style.toei():                                                   # Toei jaw: the master head's length, a broader angular jaw that narrows to the chin
+            y = Q[..., 1]; Q[..., 0] = Q[..., 0] * (1 + .07 * smooth(-.30, -.70, y) * smooth(-1.02, -.86, y))
+        else: Q[..., 1] = np.where(Q[..., 1] < -.12, -.12 + (Q[..., 1] + .12) * .925, Q[..., 1])          # the lower face a touch shorter than the master head
         if self.jopen or self.jx:
             w = smooth(-.52, -.86, Q[..., 1]) * smooth(-.25, .40, Q[..., 2])
             Q[..., 0] = Q[..., 0] + self.jx * w; Q[..., 1] = Q[..., 1] - self.jopen * w; Q[..., 2] = Q[..., 2] - self.jopen * .25 * w
@@ -82,7 +85,7 @@ class GHead(Head):
         _, ys, lo, hi = self._xlim(); return np.interp(y, ys, lo) < x < np.interp(y, ys, hi)
 
     def rest_y(self, y):
-        g = np.linspace(-1.02, .5, 220); e = np.where(g < -.12, -.12 + (g + .12) * .925, g); e = e - self.jopen * smooth(-.52, -.86, e); return np.interp(np.where(np.asarray(y) < -.12, -.12 + (np.asarray(y) + .12) * .925, y), e, g)
+        k = 1. if _style.toei() else .925; g = np.linspace(-1.02, .5, 220); e = np.where(g < -.12, -.12 + (g + .12) * k, g); e = e - self.jopen * smooth(-.52, -.86, e); return np.interp(np.where(np.asarray(y) < -.12, -.12 + (np.asarray(y) + .12) * k, y), e, g)
 
     def Pm(self, xy, dz=0.):
         xy = np.array(xy, float); xy[..., 1] = self.rest_y(xy[..., 1]); dz = dz - 2.0 * xy[..., 0] ** 2 * float(smooth(.55, 1.25, abs(self.yaw))); return self.Pc(xy, dz)
@@ -143,6 +146,17 @@ def getx(e, **over):
     elif isinstance(e, (tuple, list)) and len(e) == 3: d = dict(blend(*e))
     else: d = _e(**e) if not set(_E0) <= set(e) else dict(e)
     d.update(over); return d
+
+
+def toei_face(X):
+    """Toei model-sheet face (refs/goku/face_34.png, expressions.jpg): taller, wider angular eyes with a heavy upper lid, a small black pupil, thicker brows set a little higher, the cheekbone break drawn"""
+    X = dict(X)
+    if X.get('closed', 0) < .5: X['U'] = list(A(X['U'], float) * 1.50 + .010); X['Lo'] = list(A(X['Lo'], float) * 1.16)
+    X['xi'] = X['xi'] - .015; X['xo'] = X['xo'] + .065; X['iris'] = X['iris'] * .88; X['irish'] = 1.38; X['lidw'] = X['lidw'] * 1.5
+    X['bt'] = list(A(X['bt'], float) * 1.40); X['B'] = [(x, y + .018) for x, y in X['B']]; X['cheekline'] = max(X['cheekline'], .5); X['crease'] = 0.; X['gy'] = X['gy'] + .010
+    if X['jaw'] > .1: X['jaw'] = .1 + (X['jaw'] - .1) * .45; X['hw'] = min(X['hw'], .21); X['mL'] = list(A(X['mL'], float) * .70)       # the Toei shout: a big but compact mouth, the face stays short
+    X['tU'] = X['tU'] * .6; X['tL'] = X['tL'] * .5; X['gum'] = 0.; X['vein'] = 0.; X['tendon'] = 0.; X['wrink'] = X['wrink'] * .3; X['naso'] = X['naso'] * .3; X['black'] = 0.     # no old-man creases
+    return X
 
 
 def blend(a, b, t):
@@ -240,6 +254,7 @@ class Face:
         kn = L.get('nose', .6); ytop = -.34 + .34 * kn
         if abs(H.yaw) < 1.2 and sg * H.yaw < .5 and amt < .6: out.append(s.N([(sg * .012, ytop, 1), (sg * .016, -.25, 1), (sg * .018, -.372, 1), (sg * .004, -.412, .9), (sg * .034, -.444, .52), (sg * .086, -.450, .2), (sg * (.080 + .02 * kn), -.415, .2), (sg * (.050 + .02 * kn), -.34, .42), (sg * (.034 + .014 * kn), -.22, .6), (sg * .030, (ytop - .22) / 2, .7)]))
         out.append(s.N([(-.072, -.436, .34), (-.02, -.424, .95), (.02, -.424, .95), (.072, -.436, .34), (.052, -.458, .25), (sg * .04, -.500, .04), (-.052, -.458, .25)]))
+        if _style.toei(): return out                                       # Toei: no small under-lip / chin shapes (they read as specks)
         # under lip, chin
         yb = X['my'] + min(X['mL']) - .050; a = A([(-.075 + sg * .014, yb + .012), (0, yb + .018), (.075 + sg * .014, yb + .012), (.048 + sg * .02, yb - .020), (sg * .016, yb - .030), (-.048 + sg * .02, yb - .020)]); a[:, 0] += X['mx']; out.append(H.Pm(a))
         return out
@@ -305,7 +320,7 @@ class Face:
                 d0, d1, d2 = IRIS[s.style]
                 if s.style == 'base':
                     c.fill(E(rx, ry), L['line'] if False else d0)
-                    if s.u > 150: c.fill(E(rx * .80, ry * .50, 0, -ry * .40), d1); c.fill(E(rx * .50, ry * .24, 0, -ry * .62), d2, .8)
+                    if s.u > 150 and not _style.toei(): c.fill(E(rx * .80, ry * .50, 0, -ry * .40), d1); c.fill(E(rx * .50, ry * .24, 0, -ry * .62), d2, .8)
                 elif s.style == 'ssj':
                     c.fill(E(rx * 1.04, ry * 1.04), mixc(d0, s.ink, .55)); c.fill(E(rx * .90, ry * .92), d1); c.fill(E(rx * .74, ry * .46, 0, -ry * .46), d2, .9)
                     c.clip([E(rx * .90, ry * .92)]); c.fill(E(rx * 1.1, ry * .62, 0, ry * .60), d0, .85); c.unclip(); c.fill(E(rx * .40, ry * .42), '#04201f')

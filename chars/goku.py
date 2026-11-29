@@ -10,6 +10,7 @@ hair: base s1..s5 ssj ui (colour follows: black / gold / silver; s1..s5 stay bla
 """
 import numpy as np, math, cv2
 from db import W, H as HH, comp
+from db import style as _style
 from db.ink import Cel
 from db.kit import rim as rim_, para, tint
 from db.paint import rgb, f32, smooth
@@ -27,6 +28,7 @@ def setup(H, expr, light, hair='base', hcol=None, eyes=None, side=None, wet=0., 
     if hcol == 'gold': L['brow'] = '#d9a032' if light != 'gold' else L['brow']
     if hcol == 'silver': L['brow'] = '#77809a'
     L.update(over); X = dict(X); X['style'] = eyes or ('ssj' if hcol == 'gold' else 'ui' if hcol == 'silver' else X['style'])
+    if _style.toei(): X = GF.toei_face(X)
     G = GHead.of(H, X['jaw'], X['jx']); return G, X, L
 
 

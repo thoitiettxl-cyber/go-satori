@@ -10,7 +10,7 @@ MATS = dict(
     skin=('#ffe8c8', '#f5c79b', '#c48561', '#85503f'), skinv=('#ffe4c6', '#efc096', '#b97d5e', '#7a4a3e'), skink=('#ffedd2', '#f8cfa4', '#d0926c', '#8f5a48'),
     gi=('#ffad52', '#f47b20', '#b64a1c', '#74290f'), gid=('#f29a4a', '#d96a1e', '#9a3d18', '#5e2210'), under=('#4a74c4', '#25447f', '#152a54', '#0b1733'), belt=('#4a74c4', '#25447f', '#152a54', '#0b1733'), band=('#4a74c4', '#25447f', '#152a54', '#0b1733'),
     boot=('#5079c2', '#274680', '#162b55', '#0b1733'), trim=('#ffd98a', '#e2aa4a', '#a06a2c', '#5e3a1a'), trimr=('#e8604a', '#b83a2c', '#7a2220', '#481414'), sole=('#6a4a3a', '#4a3028', '#2e1c18', '#1a100e'),
-    suit=('#4a70d0', '#203d8c', '#12275c', '#0a1638'), armw=('#ffffff', '#f0ede6', '#b0b2c8', '#70739a'), armg=('#ffe596', '#e3ab3e', '#9c6626', '#5c381a'), glove=('#ffffff', '#f2efea', '#b2b4ca', '#74779c'), bootw=('#ffffff', '#f0ede6', '#b0b2c8', '#70739a'), gold=('#ffe596', '#e3ab3e', '#9c6626', '#5c381a'),
+    suit=('#4a70d0', '#203d8c', '#12275c', '#0a1638'), suitn=('#3a4fa8', '#1e2a78', '#121a50', '#0a0f30'), armw=('#ffffff', '#f0ede6', '#b0b2c8', '#70739a'), armg=('#ffe596', '#e3ab3e', '#9c6626', '#5c381a'), glove=('#ffffff', '#f2efea', '#b2b4ca', '#74779c'), bootw=('#ffffff', '#f0ede6', '#b0b2c8', '#70739a'), gold=('#ffe596', '#e3ab3e', '#9c6626', '#5c381a'),
     fw=('#ffffff', '#f1eff6', '#a5a2c2', '#59557f'), fv=('#c48bff', '#6c2cbc', '#36126c', '#190638'), fnail=('#ffffff', '#e2dcf2', '#8d84b4', '#4c4474'),
     green=('#c6ea86', '#86ba4c', '#4e7f3c', '#2a4e30'), pink=('#ffc4b8', '#dd8a86', '#a35462', '#6a3048'), gip=('#9a74c8', '#5f3e94', '#3a2462', '#20133a'), sashb=('#9fdcf2', '#56a6cc', '#2f6a8c', '#1a3e58'), cape=('#ffffff', '#f0eeea', '#aeb0c6', '#6c6f94'), shoeb=('#c4884e', '#8e5428', '#5a3018', '#341b0f'), bandr=('#f07a6a', '#c23a3c', '#801f2e', '#4c1220'),
     gipk=('#a078cc', '#6a46a0', '#42296c', '#261642'), sashr=('#f87068', '#cc363c', '#88202e', '#521424'), scarf=('#ffffff', '#f3efe9', '#b9b6c6', '#7a7896'), hat=('#f46a5a', '#cf3832', '#8a2028', '#541420'), tail=('#b07a4a', '#7c4e2c', '#4c2d1b', '#2c1910'),
@@ -543,6 +543,8 @@ class Body:
             for a_, b_ in zip(P_[:-1], P_[1:]):
                 dd = unit(b_ - a_); out = unit((a_ + b_) / 2 - self.C(sg * .10, 0, .10)); e_ = np.cross(dd, out)
                 c.loft(a_ - dd * .004, b_ + dd * .004, e_, table([(0, .030, .013, .030, .013), (1, .030, .013, .030, .013)], 3.0) * m, 'strap%d' % sg, 'strap%d' % sg, W_, cap=(1, 1), k=.012 * k, name='strap')
+            if self.sp.get('pads'):                                                     # Saiyan-saga shoulder pads (style 'toei'): a flat gold shell flaring out over the deltoid
+                o_ = unit(rt * sg + up * .24); c.egg(self.C(sg * .205, -.004, .196) + r_ * .02 * self.H, o_, fwd, np.array([.165, .140, .050]) * m, 'pad%d' % sg, 'pad%d' % sg, G_, k=.012 * k, box=.70, bow=-.030 * m, name='apad', mg='pad%d' % sg)
         # golden abdomen: stacked plates
         fb = unit(sk.Rp[:, 1] + fwd); T = table([(0, .136, .160, .128, .160), (.12, .136, .158, .126, .158), (.5, .128, .150, .116, .150), (1, .138, .164, .122, .164)], 2.35) * m
         if lod:

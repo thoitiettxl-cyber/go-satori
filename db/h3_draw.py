@@ -195,7 +195,9 @@ class Draw:
         S = S | ((s.C < .60) & (nd < s.key + (.30 if not s.toei else .12)))
         S &= s.hit; ks = int(max(3, s.px * g * .011)) | 1
         s.S = (cv2.medianBlur(S.astype(np.uint8), min(ks, 9)) > 0) & s.hit
-        if s.toei: s.S = _islands(s.S, s.hit, max(40., (s.px * g * .06) ** 2))
+        if s.toei:                                                                   # designed shadow shapes: open away slivers, then drop islands and pinholes
+            r_ = int(max(1, s.px * g * .007)); k_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r_ + 1, 2 * r_ + 1)); S8 = s.S.astype(np.uint8)
+            S8 = cv2.morphologyEx(cv2.morphologyEx(S8, cv2.MORPH_OPEN, k_), cv2.MORPH_CLOSE, k_); s.S = _islands(S8 > 0, s.hit, max(60., (s.px * g * .08) ** 2))
         h, w_ = s.Z.shape; X = ((np.arange(w_) + .5) / g + s.box[0] - s.cam.cx) / s.cam.f; Y = ((np.arange(h) + .5) / g + s.box[1] - s.cam.cy) / s.cam.f
         V = -(np.stack(np.broadcast_arrays(X[None, :], Y[:, None], np.ones((h, w_))), -1) @ s.cam.R).astype(f32); V /= np.linalg.norm(V, axis=-1, keepdims=True); s.V = V
         Hv = V + s.L.astype(f32); Hv /= np.linalg.norm(Hv, axis=-1, keepdims=True) + 1e-6
@@ -485,7 +487,8 @@ class Draw:
                 ii = np.arange(math.ceil(i0), math.floor(i1) + 1) % M
                 if len(ii) >= 3: P = Q[ii]
             L = np.hypot(*np.diff(P, axis=0).T).sum()
-            if L < max(3.5, s.px * .010) and not closed: continue
+            if L < max(3.5, s.px * .010) and not closed and not s.toei: continue
+            if s.toei and L < max(10., s.px * .022) * (2.5 if closed else 1.): continue                     # toei: no dashes, crumbs or tiny rings of line
             w = {1: s.wo, 2: s.wo * (.80 if not s.toei else .60), 3: s.wf * 1.1}[int(v)]; nm = s.lname[li] if li < 900 and wl is None else ''
             if nm.startswith('hand'): w *= .66 if s.px > 250 else .8
             if nm.startswith(('lap', 'bend', 'knot', 'ucol')): w *= .78
@@ -518,7 +521,7 @@ class Draw:
 
     def head_pass(s, img):
         from . import h3_head
-        hi = s.fig.info['head']; x0, y0, x1, y1 = s.box; m = int(hi['s'] * 2.9) + 8
+        hi = s.fig.info['head']; x0, y0, x1, y1 = s.box; m = int(hi['s'] * (2.9 if not s.toei else 4.4)) + 8          # toei: the sheet's hair reaches further
         nx0, ny0, nx1, ny1 = min(x0, int(hi['x'] - m)), min(y0, int(hi['y'] - m)), max(x1, int(hi['x'] + m)), max(y1, int(hi['y'] + m)); nx0, ny0, nx1, ny1 = max(nx0, -260), max(ny0, -260), min(nx1, s.cam.w + 260), min(ny1, s.cam.h + 260)
         if nx1 - nx0 < 4 or ny1 - ny0 < 4: return img
         body = np.zeros((ny1 - ny0, nx1 - nx0, 4), f32); paste(body, img, x0 - nx0, y0 - ny0); roi = (nx0, ny0, nx1, ny1)
