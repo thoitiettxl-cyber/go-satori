@@ -40,16 +40,16 @@ def defects(fr, cuts=(), allow=()):
         back = np.abs(g[f + 1] - g[f - 1]).mean()
         if d[f] > 14 and d[f + 1] > 14 and back < .35 * min(d[f], d[f + 1]): out.append(('one-frame flash', f))
     cover = {a + k for a in allow for k in (-1, 0, 1)}                         # declared frames (a hold declares its range with to=)
-    def frozen(f0, f1):                                                       # still frames f0..f1-1: flag when 14+ of them are undeclared
-        bad = sum(1 for q in range(f0, f1) if q not in cover)
+    def frozen(f0, f1):                                                       # one still picture on frames f0..f1-1 (f0 = its first frame): flag when 14+ are undeclared
+        bad = sum(1 for q in range(max(0, f0), f1) if q not in cover)
         if bad >= 14: out.append(('frozen run %d (%d undeclared)' % (f1 - f0, bad), f1))
     run = 0
     for f in range(1, len(g)):
         if d[f] < .35: run += 1
         else:
-            if run: frozen(f - run, f)
+            if run: frozen(f - run - 1, f)
             run = 0
-    if run: frozen(len(g) - run, len(g))                                      # a freeze that reaches the cut follows the same rule
+    if run: frozen(len(g) - run - 1, len(g))                                      # a freeze that reaches the cut follows the same rule
     m = g.mean((1, 2))
     for f in np.where((m < 4) | (m > 246))[0]:
         if not any(abs(int(f) - a) <= 1 for a in allow): out.append(('near black' if m[f] < 4 else 'near white', int(f)))
@@ -164,7 +164,7 @@ def film_qa(a):
         if not os.path.exists(p): rep['defects'].append((s, 'missing render')); continue
         fr = frames_of(p); m = metrics(fr); m['frames'] = len(fr); m['want'] = n; rep['shots'][s] = m; rows.append((s, fr))
         allow = [int(e['lf']) for e in ev if e['shot'] == s and re.search(r'impact|hit|flash|white|black|hold|silence|still|freeze|cut', e['kind'] + ' ' + str(e['opts'].get('note', '')))]
-        allow += sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and 'to' in e['opts']], [])
+        allow += sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and 'to' in e['opts'] and re.search(r'hold|silence|still|freeze|white|black|stop', e['kind'])], [])   # only picture holds, not sound beds (rain to=...)
         rep['defects'] += [(s,) + d for d in defects(fr, allow=allow)]
         if len(fr) != n: rep['defects'].append((s, f'{len(fr)} frames, film.py says {n}'))
     sheet(rows, f'{out}/contact_sheet.jpg')

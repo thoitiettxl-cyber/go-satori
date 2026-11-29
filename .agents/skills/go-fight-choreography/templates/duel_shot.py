@@ -28,7 +28,8 @@ C0 = np.array([0., -22.])                                      # the flat of the
 # ================================================================== CHOREOGRAPHY (story lives here)
 # ONE table drives every blow: contact IK, smear, pressure ring + starburst, hit-stop, impact frame.  Retime a blow here (and its EVENTS row:
 # setup() asserts that every blow has an EVENTS row on the same frame, so a stale sound cannot slip through).  Keep blows on beats (multiples of 10).
-# frame: (attacker, hand, target, target spot or None for a miss, push, body, smear (who, limb), ring (axis, size, kind) or None, hit-stop frames, impact n or None)
+# (a foot reach bends the leg but does not move the body: keep the kicker within ~1 m hip-to-target with its x track)
+# frame: (attacker, limb 'R'|'L' (fist) or 'fR'|'fL' (foot: kicks, knees), target, target spot or None for a miss, push, body, smear (who, limb), ring (axis, size, kind) or None, hit-stop frames, impact n or None)
 BLOWS = {10: ('A', 'R', 'B', 'forearmL', .01, .5, ('A', 'armR'), ('x', .8, 'base'), 0, None),
          20: ('B', 'R', 'A', None, 0., 0., ('B', 'legR'), None, 0, None),
          30: ('A', 'R', 'B', 'chin', .03, .8, ('A', 'armR'), ('up', 1.3, 'gold'), 2, 3)}
@@ -79,12 +80,17 @@ class Shot:
     def contact(self, g):
         """apply the contact IK of the blow drawn at g (call AFTER A.at(g); B.at(g): reach resets every frame, db/hero3.py:75)"""
         for h, (a, hand, t, spot, push, body, *_r) in BLOWS.items():
-            if spot and h <= g <= h + 2: hit(self.fig(a), hand, self.fig(t), spot, part='fist', push=push, body=body)
+            if not spot or not h <= g <= h + 2: continue
+            A, B = self.fig(a), self.fig(t)
+            if hand in ('fL', 'fR'):                                                       # foot on target: the ankle reach of shots/g1.py:133-134
+                p = B.spot(spot); d = p - A.skel().pel; d = d / (np.linalg.norm(d) + 1e-9); A._reach = dict(A._reach); A._reach[hand] = dict(p=p + d * push, part='ankle', pole=UP)
+            else: hit(A, hand, B, spot, part='fist', push=push, body=body)
 
     def contact_point(self, h):
         """world position of the solved fist at blow h, memoised.  F.spot(name, f) would re-evaluate the state WITHOUT the IK (0.7-1.0 m off)"""
         if h not in self._cp:
-            self.A.at(h); self.B.at(h); self.contact(h); a, hand = BLOWS[h][0], BLOWS[h][1]; self._cp[h] = self.fig(a).skel().spot('fist' + hand).copy()
+            self.A.at(h); self.B.at(h); self.contact(h); a, hand = BLOWS[h][0], BLOWS[h][1]
+            self._cp[h] = self.fig(a).skel().spot(('ankle' + hand[1]) if hand[0] == 'f' else ('fist' + hand)).copy()
         return self._cp[h]
 
     def loose(self, p, f):
