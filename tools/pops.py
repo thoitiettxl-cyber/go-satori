@@ -2,7 +2,7 @@
 import sys, os, subprocess, numpy as np
 sys.path.insert(0, '.')
 import film
-p = subprocess.run(['.mm/env/bin/ffmpeg' if os.path.exists('.mm/env/bin/ffmpeg') else 'ffmpeg', '-nostdin', '-v', 'error', '-i', sys.argv[1], '-vf', 'scale=192:108:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True).stdout
+p = subprocess.run(['.mm/env/bin/ffmpeg' if os.path.exists('.mm/env/bin/ffmpeg') or os.path.exists('.mm/env/bin/ffmpeg.exe') else 'ffmpeg', '-nostdin', '-v', 'error', '-i', sys.argv[1], '-vf', 'scale=192:108:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True).stdout
 a = np.frombuffer(p, np.uint8).reshape(-1, 108, 192).astype(np.float32); print('frames', len(a))
 d = np.r_[0, np.abs(np.diff(a, axis=0)).mean((1, 2))]
 cuts = {s[1] for s in film.SHOTS}

@@ -45,7 +45,7 @@ Exit 0, 3 s with a warm uv cache (first download about 27 s). Versions installed
 | Film QA | `$P tools/pops.py dist/go.mp4` | exit 0, 1 s; `frames 108`, nothing flagged |
 | Full picture | `$P tools/film.py --jobs 4` | [?] not run: 41 shots; first-run plate painting alone took 228 s for g3, so a full render was out of the time budget |
 
-Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT`: `tools/srt.py` exit 0 (same md5 of `dist/go.en.srt`); `tools/film.py --only h5 --jobs 4` exit 0, 130 s, decoded video md5 identical; `FORCE=1 ... --assemble --crf 16 --out dist/preview.mp4` exit 0, 27 s, file md5 identical to the earlier cut; `tools/pops.py` exit 0; `tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` exit 0, same md5; `tools/look.py qa/look_film.jpg --film 24` exit 0, 5 s.
+Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT`: `tools/srt.py` exit 0 (same md5 of `dist/go.en.srt`); `tools/film.py --only h5 --jobs 4` exit 0, 130 s, decoded video md5 identical; `FORCE=1 ... --assemble --crf 16 --out dist/preview.mp4` exit 0, 27 s, file md5 identical to the earlier cut; `tools/pops.py` exit 0; `tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` exit 0, same md5; `tools/look.py qa/look_film.jpg --film 24` exit 0, 5 s. Second layout, `.exe` copies in `.mm/env/bin/` (ffmpeg.exe, ffprobe.exe and their DLLs) with ffmpeg removed from `PATH`: `tools/pops.py`, `--assemble --out dist/preview.mp4` (same md5), `tools/render.py h5 --range 0:4 --out <tmp>` and `tools/look.py --film 24` all exit 0.
 
 ## Environment variables
 

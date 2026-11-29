@@ -4,7 +4,7 @@ with out/soundtrack.wav into dist/go.mp4 (1920x1080, 24 fps, H.264 high bitrate,
 import sys, os, argparse, subprocess, json, time, glob
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import film as FM
-BIN = lambda n, alt: '.mm/env/bin/' + n if os.path.exists('.mm/env/bin/' + n) else alt     # Windows envs have no bin/: fall back
+BIN = lambda n, alt: '.mm/env/bin/' + n if os.path.exists('.mm/env/bin/' + n) or os.path.exists('.mm/env/bin/' + n + '.exe') else alt     # most Windows envs have no bin/: fall back
 FF, FP, PY = BIN('ffmpeg', 'ffmpeg'), BIN('ffprobe', 'ffprobe'), BIN('python', sys.executable)
 
 
@@ -33,7 +33,7 @@ if __name__ == '__main__':
     if a.assemble:
         bad = check(); print('check', bad or 'all shots complete')
         if bad and not os.environ.get('FORCE'): sys.exit(1)
-        srt(); open('out/list.txt', 'w').write(''.join(f"file '{os.path.abspath('out/' + s + '.mkv')}'\n" for s, _, _ in FM.SHOTS if os.path.exists(f'out/{s}.mkv')))
+        srt(); open('out/list.txt', 'w', encoding='utf-8').write(''.join(f"file '{os.path.abspath('out/' + s + '.mkv')}'\n" for s, _, _ in FM.SHOTS if os.path.exists(f'out/{s}.mkv')))
         cmd = [FF, '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-r', '24', '-i', 'out/list.txt', '-i', 'out/soundtrack.wav', '-i', 'dist/go.en.srt', '-map', '0:v', '-map', '1:a', '-map', '2:s',
                '-vf', 'tpad=stop_mode=clone:stop=48,fade=t=out:st=117.6:d=1.06,scale=in_range=tv:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p,setsar=1',
                '-c:v', 'libx264', '-preset', 'slow', '-crf', a.crf, '-profile:v', 'high', '-level', '4.2', '-g', '48', '-x264-params', 'aq-mode=3:deblock=-1,-1:psy-rd=1.0,0.15',
