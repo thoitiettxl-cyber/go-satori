@@ -11,7 +11,7 @@ Spec module (plain Python, coordinates in units of the reference image HEIGHT: x
   PARTS  back-to-front list of dict(
            n name, b bone, c PAL region, p closed outline [(x, y), ...], k corner indices (sharp tips; 'all' = polygon),
            sh auto shadow depth (fraction of the figure height, default .02; 0 = none), shp [extra shadow shapes], hi [highlight shapes],
-           lines [open inner strokes], lw their width in inner widths (1.1; ~2.5 for a heavy upper eyelid), ink 1 = draw the part's own outline at the inner width (0 = no outline, e.g. a fill that merges))
+           lines [open inner strokes], lw their width in inner widths (1.1; ~2.5 for a heavy upper eyelid), lk 'all' = lines are polylines (zigzags keep their tips), ink 1 = draw the part's own outline at the inner width (0 = no outline, e.g. a fill that merges))
   FEET   (x, y) ground point of the rest pose (where `at` is placed); HEIGHT figure height in the same units (for line widths)
 Pose: bone -> (degrees,) or (degrees, scale): rotation about the joint relative to the parent; scale < 1 shortens the bone (foreshortening).
 Puppet.fit(points) turns target 2-D joint positions (e.g. a projected db.hero3 skeleton, see `hero3_points`) into such a pose: approach C,
@@ -19,11 +19,11 @@ the 3-D rig places and turns the parts, the 2-D drawing keeps the model sheet's 
 Ink: one thick outer contour around the whole silhouette (OUT x height px), thin inner lines (INNER x height px), ratio >= 2; near-black INK.
 """
 import math, importlib.util, os
-import numpy as np, cv2
+import numpy as np, cv2, cairo
 from .ink import Cel, spl
 from . import W, H
 
-INK = '#141018'; OUT = .0046; INNER = .0019
+INK = '#0b090d'; OUT = .0046; INNER = .0019
 
 
 def _load(path):
@@ -81,8 +81,8 @@ class Puppet:
         Q = spl(P, closed=True, corners=corners, n=8) if k != 'all' else P
         return (Q @ A.T + t) * k_px + o
 
-    def _open(self, P, A, t, k_px, o):
-        return (spl(np.asarray(P, float), closed=False, n=8) @ A.T + t) * k_px + o
+    def _open(self, P, A, t, k_px, o, poly=False):
+        P = np.asarray(P, float); return ((P if poly else spl(P, closed=False, n=8)) @ A.T + t) * k_px + o
 
     def draw(self, h=900, at=(W / 2, H * .92), pose=None, w=W, hh=H, ink=INK, out=OUT, inner=INNER):
         """premultiplied float RGBA of the canvas (hh, w, 4); h = figure height in px; at = screen position of FEET"""
@@ -97,16 +97,27 @@ class Puppet:
             for q in p.get('shp', []): cel.shade(self._shape(q, 'all' if p.get('shk') == 'all' else (), A, t, k_px, o), col[1], within=S)
             for q in p.get('hi', []):
                 if len(col) > 2: cel.shade(self._shape(q, 'all', A, t, k_px, o), col[2], within=S)
-            if p.get('ink', 1): cel.line(np.vstack([S, S[:1]]), wi, ink, taper=(.02, .02), press=.2, seed=i, tremor=.15, closed=True)
+            if p.get('ink', 1): cel.line(np.vstack([S, S[:1]]), wi, ink, taper=(.02, .02), press=.30, seed=i, tremor=.15, closed=True)
             for j, q in enumerate(p.get('lines', [])):
-                cel.line(self._open(q, A, t, k_px, o), wi * p.get('lw', 1.1), ink, taper=(.35, .35), press=.3, seed=97 * i + j, tremor=.15)
+                cel.line(self._open(q, A, t, k_px, o, p.get('lk') == 'all'), wi * p.get('lw', 1.1), ink, taper=(.35, .35), press=.3, seed=97 * i + j, tremor=.15)
         img = cel.rgba(); m = (img[..., 3] > .5).astype(np.uint8)
         cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-        for j, c in enumerate(cs):                                                       # one thick outer contour round the silhouette, centred on its edge
-            c = c[:, 0, :].astype(float)
+        for j, c in enumerate(cs):                                                       # one thick outer contour round the silhouette (round joins: no spurs at sharp tips),
+            c = c[:, 0, :].astype(float)                                                 # drawn twice, the second copy pushed away from the light: thick on the shadow side, thinner toward the light
             if len(c) < 12: continue
-            c = c[::2]; cel.line(np.vstack([c, c[:1]]), wo, ink, taper=(.02, .02), press=.25, seed=500 + j, tremor=.1, closed=True)
+            c = c[::2]
+            for d in (0., .30):
+                cel._path([c - L * d * wo]); cel._src(ink, 1.); cel.ctx.set_line_width(wo * .80); cel.ctx.set_line_join(cairo.LINE_JOIN_ROUND); cel.ctx.stroke()
         return cel.rgba()
+
+
+def spiky(c, tips, depth=.42, lean=0., wide=.5):
+    """hair / flame / fur outline from spike tips (clockwise): between two tips a valley pulled toward the centre c by `depth`;
+    lean shifts each valley along the tip-to-tip chord (+ = toward the next tip: sweeping strands), wide = valley position 0..1 between the tips"""
+    c = np.asarray(c, float); T = [np.asarray(q, float) for q in tips]; out = []
+    for i, a in enumerate(T):
+        b = T[(i + 1) % len(T)]; m = a + (b - a) * min(.95, max(.05, wide + lean)); out += [tuple(a), tuple(m + (c - m) * depth)]
+    return out
 
 
 def hero3_points(fig, cam, f=0, joints=None):
