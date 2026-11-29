@@ -1,4 +1,4 @@
-"""python tools/still.py d4 40 [80 ...] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale .5] [--out DIR]
+"""python tools/still.py d4 40 [80 ...] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale .5] [--out DIR] [--style toei]
 Finished stills of a shot -> qa/<shot>/fNNNN.jpg.  --sheet = one contact sheet (3 per row, 640 wide).
 --strip 20:44:2 = consecutive-frame sheet for judging motion.  Crops are 1:1 (600x450 default)."""
 import sys, os, importlib, argparse, time
@@ -8,10 +8,11 @@ cv2.setNumThreads(4)
 from db import comp
 ap = argparse.ArgumentParser(); ap.add_argument('shot'); ap.add_argument('frames', nargs='*', type=int)
 ap.add_argument('--crop', action='append', default=[]); ap.add_argument('--sheet', action='store_true'); ap.add_argument('--strip'); ap.add_argument('--raw', action='store_true')
-ap.add_argument('--scale', type=float, default=1.0); ap.add_argument('--out', default=None); ap.add_argument('--cols', type=int, default=3)
+ap.add_argument('--scale', type=float, default=1.0); ap.add_argument('--style', default=''); ap.add_argument('--out', default=None); ap.add_argument('--cols', type=int, default=3)
 a = ap.parse_args()
 fr = list(a.frames)
 if a.strip: fr += list(range(*[int(v) for v in a.strip.split(':')])); a.sheet = True
+from db import style; style.set(a.style)                             # --style toei: the opt-in character look (db/style.py)
 m = importlib.import_module('shots.' + a.shot); S = m.Shot(); t = time.time(); S.setup(); print('setup %.1fs' % (time.time() - t))
 d = a.out or f'qa/{a.shot}'; os.makedirs(d, exist_ok=True); ims = []
 for f in fr:

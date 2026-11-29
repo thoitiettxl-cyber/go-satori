@@ -34,7 +34,7 @@ import numpy as np, math, cv2
 from . import W, H
 from .paint import rgb, f32
 from .ink import Cel, spl, resample, paste
-from . import kit
+from . import kit, style
 from .h3_pose import *
 from .h3_pose import POSES, Skel, CHAR_BODY, P, mix_pose, unit, HOLD, at, on, seq, track, path, aim, idle, walk, sprint, cycle, mirror, add_pose, ease, rot_to, euler
 from .h3_body import Body, MATS, SPEC, VARIANT
@@ -44,7 +44,9 @@ from .h3_draw import Draw, Pal, LIGHTS, INK
 class Fig:
     def __init__(self, char, variant='clean', spec=None, seed=0, scale=1.0, body=None):
         self.char = char; self.spec = dict(VARIANT.get(char, {}).get(variant, {})); self.spec.update(spec or {}); self.variant = variant
-        self.seed = seed; self.scale = scale; self.body = dict(CHAR_BODY[char]); self.body.update(body or {})
+        self.seed = seed; self.scale = scale; self.body = dict(CHAR_BODY[char])
+        if style.toei(): self.body.update(style.BODY.get(char, {})); self.spec.update({k: v for k, v in style.SPEC.get(char, {}).items() if self.spec.get('armour', True) or k != 'pads'})
+        self.body.update(body or {})
         self._pose = P(); self.pos = np.zeros(3); self.heading = 0.; self.pitch = 0.; self.roll = 0.; self.pivot = 'ground'; self._look = None; self._lookw = 1.; self._reach = {}
         self.fn = None; self.wind = (0., 0., 0.); self.info = {}; self._fx = {}; self.tail = None; self.lane_min = 15.; self.light_name = 'day'; self.hand = {}; self._last = None; self.head_info = None
 

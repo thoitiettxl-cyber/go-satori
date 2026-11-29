@@ -15,6 +15,10 @@
 2. Find every shot that uses it: `grep -ln "<module name>" shots/*.py chars/*.py` (there is no dependency tool; `chars/fkit.py` alone is imported by many modules [S]).
 3. Check: lane QA (`$P -m chars.goku_qa sheet`, `mkdir -p qa/chibi && $P chars/chibi_test.py stick goku 9`), then `tools/still.py` on each dependent shot.
 
+## Draw a new character, creature or prop from a reference
+
+Follow `.agents/skills/go-draw-from-reference/SKILL.md`: reference in `refs/<subject>/` (image-gen skill or the owner's), spec `chars/d2/<subject>.py` written by hand from `tools/ref_look.py grid`, then `draw` / `score` / `judge` until the bars pass. The spec is a 2-D puppet (`db/sheet2d.py`) that `rig_pose` can drive from a `db.hero3` pose; no shot uses one yet, so wiring it into a shot is still a manual `comp` step.
+
 ## Add a new character [S]
 
 Not supported by a generic path. Minimum, from code: an entry in `CHAR_BODY` (`db/h3_pose.py:40`) or `Fig(...)` raises `KeyError` (`db/hero3.py:47`); a costume in `VARIANT` (`db/h3_body.py:28`); a head lane branch in `db/h3_head.py:72` plus a `chars/<name>.py` (without it a generic head is drawn silently, `db/h3_head.py:89-90`); default expression in `DEF_EXPR` (`db/h3_head.py:94`); poses in `db/h3_pose.py`. Then use it in a shot and verify with `tools/still.py`. Read `docs/GOTCHAS.md` section 5 first.

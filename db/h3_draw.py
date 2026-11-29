@@ -2,6 +2,7 @@
 import numpy as np, cv2, math, zlib
 from . import W, H
 from .paint import rgb, f32
+from . import style
 from .ink import Cel, spl, resample, over_roi, paste
 from . import kit
 from .h3_body import MATS, LINEW
@@ -133,7 +134,8 @@ class Draw:
         rims = [] if rim is None else (rim if isinstance(rim, (list, tuple)) else [rim]); s.rims = [dict(r, D=c2w(r['dir'])) for r in rims if 'dir' in r]
         s.L = c2w(light); s.lc = np.asarray(light, float)
         s.wo = float(np.interp(px, [50, 120, 250, 450, 900, 1600, 2600], [1.0, 1.35, 1.9, 2.6, 3.5, 4.9, 6.2])) * weight
-        s.wi = s.wo * .70; s.wf = s.wo * .52; s.ink = pal.ink; s.ink_only = ink_only; s.ml = lines; s.cast = shadow
+        s.wi = s.wo * .70; s.wf = s.wo * .52; s.ink = pal.ink; s.ink_only = ink_only; s.ml = lines; s.cast = shadow; s.toei = style.toei()
+        if s.toei: s.wo *= 1.30; s.wi = s.wo * .46; s.wf = s.wo * .34; s.ml = lines * .8          # thick outer contour, thin inner lines
 
     def run(s):
         cam, B, c = s.cam, s.B, s.B.c
@@ -177,21 +179,26 @@ class Draw:
         if not s.ink_only: s.decals(); s.discs(); s.lines(); s.muscle_lines()
         img = s.cel.rgba(); s.anchors()
         if s.head and 'head' in lid: img = s.head_pass(img)
+        if s.toei: img = _plug(img, s.ink, max(40., (s.px * .008) ** 2), max(2, int(round(2.5 / s.g))))
         return img, s.box
 
     def light_pass(s):
-        g, N = s.g, s.N; sig = max(.7, s.px * g * .0048); m = s.hit.astype(f32); w = cv2.GaussianBlur(m, (0, 0), sig) + 1e-4
+        g, N = s.g, s.N; sig = max(.7, s.px * g * (.0048 if not s.toei else .011)); m = s.hit.astype(f32); w = cv2.GaussianBlur(m, (0, 0), sig) + 1e-4
         n = cv2.GaussianBlur(N, (0, 0), sig) / w[..., None]; n = n * .8 + N * .2
         dz = np.abs(cv2.GaussianBlur(s.Z * m, (0, 0), sig) / w - s.Z); k = np.clip(1 - dz / (.045 * s.B.H / 1.76), 0, 1)[..., None]
         n = n * k + N * (1 - k); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-6; s.n = n
+        if s.toei: n = cv2.GaussianBlur(n, (0, 0), sig * .6); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-6; s.n = n      # big masses: shadow shapes follow the form, not every bump
         nd = n @ s.L.astype(f32)
         S = (nd < s.key)
         if s.cast:
             sh = s.B.c.shadow(s.cam, s.box, g, s.buf, s.L, 1.0 * s.B.H / 1.76, 2 if s.px * g > 200 else 1); S = S | (sh > 0)
         # folds between masses are dark on the side away from the light
-        S = S | ((s.C < .60) & (nd < s.key + .30))
+        S = S | ((s.C < .60) & (nd < s.key + (.30 if not s.toei else .12)))
         S &= s.hit; ks = int(max(3, s.px * g * .011)) | 1
         s.S = (cv2.medianBlur(S.astype(np.uint8), min(ks, 9)) > 0) & s.hit
+        if s.toei:                                                                   # designed shadow shapes: open away slivers, then drop islands and pinholes
+            r_ = int(max(1, s.px * g * .007)); k_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r_ + 1, 2 * r_ + 1)); S8 = s.S.astype(np.uint8)
+            S8 = cv2.morphologyEx(cv2.morphologyEx(S8, cv2.MORPH_OPEN, k_), cv2.MORPH_CLOSE, k_); s.S = _islands(S8 > 0, s.hit, max(60., (s.px * g * .08) ** 2))
         h, w_ = s.Z.shape; X = ((np.arange(w_) + .5) / g + s.box[0] - s.cam.cx) / s.cam.f; Y = ((np.arange(h) + .5) / g + s.box[1] - s.cam.cy) / s.cam.f
         V = -(np.stack(np.broadcast_arrays(X[None, :], Y[:, None], np.ones((h, w_))), -1) @ s.cam.R).astype(f32); V /= np.linalg.norm(V, axis=-1, keepdims=True); s.V = V
         Hv = V + s.L.astype(f32); Hv /= np.linalg.norm(Hv, axis=-1, keepdims=True) + 1e-6
@@ -252,6 +259,11 @@ class Draw:
     def tones(s, clip, nm):
         cel = s.cel; lit, base, shd, deep = s.pal(nm); ctx = cel.ctx
         ctx.save(); cel._path(clip); ctx.set_fill_rule(0); ctx.clip()
+        if s.toei:                                                                   # one base + one hard shadow; rims stay (they are the scene's light)
+            if s.Sp: cel.fill(s.Sp, shd, evenodd=True)
+            for r, P in zip(s.rims, s.Rp):
+                if P and not nm.startswith('inside'): cel.fill(P, _mixc(_mixc(base, lit, .5), rgb(r['col']) if isinstance(r['col'], str) else r['col'], r.get('amt', .85)), evenodd=True)
+            ctx.restore(); return
         if s.Hp and s.px > 150 and nm not in ('inside', 'insideo', 'insideb'): cel.fill(s.Hp, _mixc(base, lit, .55 if nm in SKINS else .40), evenodd=True)
         if s.Sp: cel.fill(s.Sp, shd, evenodd=True)
         if s.Dpp and s.px > 110 and not nm.startswith('inside'): cel.fill(s.Dpp, _mixc(shd, deep, .62), evenodd=True)
@@ -284,7 +296,7 @@ class Draw:
     def decals(s):
         B, cel, pal = s.B, s.cel, s.pal; lvl = 0 if s.px < 190 else 1 if s.px < 380 else 2
         for k, d in enumerate(B.deco):
-            if d.get('pri', 0) > lvl - (s.px < 260) or d['kind'] != 'shard' or s.px < 120: continue
+            if d.get('pri', 0) > lvl - (s.px < 260) - (1 if s.toei else 0) or d['kind'] != 'shard' or s.px < 120: continue
             t, p = d['t'], d['p']; cl = np.vstack([np.c_[t, p], [[t[0], p[0]]]]); Q = B.c.point(d['prim'], *resample2(cl, .04).T); xy, ok = s.vis(Q, d['prim'])
             if ok.mean() < .60: continue
             V = xy[ok]
@@ -396,6 +408,7 @@ class Draw:
                         z = uu + Nn * off; u = np.clip(np.floor(z[:, 0]).astype(int), 0, W_ - 1); v = np.clip(np.floor(z[:, 1]).astype(int), 0, H_ - 1); return lab[v, u], mats[v, u]
                     l1, m1 = lb(1.6); l2, m2 = lb(-1.6); s.runs(c, np.where((l1 == li) & (l2 == li) & (m1 != m2), 3, 0), 900 + li * 10 + int(q), ci, Nn)
         lvl = 0 if s.px < 190 else 1 if s.px < 380 else 2
+        if s.toei: lvl = min(lvl, 1)                                                # a few decisive fold lines, not every crease
         for k, d in enumerate(B.deco):
             if d['kind'] != 'line' or d.get('pri', 0) > lvl or s.px < 110: continue
             c = np.c_[d['t'], d['p']]; C2 = spl(c, n=7) if not d.get('straight') else resample2(c, .06); Q = B.c.point(d['prim'], C2[:, 0], C2[:, 1], .001); xy, ok = s.vis(Q, d['prim'], .028)
@@ -426,7 +439,7 @@ class Draw:
         w_of = []
         for n in s.mgn:
             k = n.rstrip('LR').rstrip('0123456789-'); w_of.append(LINEW.get(k, LINEW.get(n, 0.)))
-        w_of = np.array(w_of + [0.]); w_of[w_of < (.78 if s.px < 230 else .55 if s.px < 400 else 0.)] = 0.; ids = [i for i, n in enumerate(s.mgn) if w_of[i] > 0 and (mg == i).any()]
+        w_of = np.array(w_of + [0.]); w_of[w_of < (.78 if s.px < 230 else .55 if s.px < 400 else (.0 if not s.toei else .60))] = 0.; ids = [i for i, n in enumerate(s.mgn) if w_of[i] > 0 and (mg == i).any()]
         off = max(1.6, min(3.0, s.px * g * .006)); col_cache = {}
         for i in ids:
             m = (mg == i)
@@ -475,8 +488,9 @@ class Draw:
                 ii = np.arange(math.ceil(i0), math.floor(i1) + 1) % M
                 if len(ii) >= 3: P = Q[ii]
             L = np.hypot(*np.diff(P, axis=0).T).sum()
-            if L < max(3.5, s.px * .010) and not closed: continue
-            w = {1: s.wo, 2: s.wo * .80, 3: s.wf * 1.1}[int(v)]; nm = s.lname[li] if li < 900 and wl is None else ''
+            if L < max(3.5, s.px * .010) and not closed and not s.toei: continue
+            if s.toei and L < max(10., s.px * .022) * (2.5 if closed else 1.): continue                     # toei: no dashes, crumbs or tiny rings of line (pinholes are plugged by _plug)
+            w = {1: s.wo, 2: s.wo * (.80 if not s.toei else .60), 3: s.wf * 1.1}[int(v)]; nm = s.lname[li] if li < 900 and wl is None else ''
             if nm.startswith('hand'): w *= .66 if s.px > 250 else .8
             if nm.startswith(('lap', 'bend', 'knot', 'ucol')): w *= .78
             l2 = np.array([s.lc[0], -s.lc[1]]) / (np.hypot(s.lc[0], s.lc[1]) + 1e-6); lt = _smooth(np.c_[Nn[idx] @ l2, np.zeros(len(idx))], max(5, int(len(idx) * .12)), False)[:, 0]; tt = np.linspace(0, 1, len(lt))
@@ -490,7 +504,7 @@ class Draw:
     def line_col(s, c, Nn):
         """ink that leans toward the colour it bounds, and toward the rim light where that light falls"""
         q = (c - Nn * 2.2 / s.g - [s.box[0], s.box[1]]) * s.g; u = np.clip(q[:, 0].astype(int), 0, s.Z.shape[1] - 1); v = np.clip(q[:, 1].astype(int), 0, s.Z.shape[0] - 1); m = s.mat[v, u]; m = m[m >= 0]
-        if not len(m): return s.ink
+        if not len(m) or s.toei: return s.ink
         mt = s.mn[int(np.bincount(m).argmax())]; col = _mixc(s.ink, s.pal(mt)[3], .30 if mt in SKINS else .18)
         for r in s.rims:
             d2 = np.array([s.cam.R[0] @ r['D'], s.cam.R[1] @ r['D']]); n = np.hypot(*d2)
@@ -508,7 +522,7 @@ class Draw:
 
     def head_pass(s, img):
         from . import h3_head
-        hi = s.fig.info['head']; x0, y0, x1, y1 = s.box; m = int(hi['s'] * 2.9) + 8
+        hi = s.fig.info['head']; x0, y0, x1, y1 = s.box; m = int(hi['s'] * (2.9 if not s.toei else 4.4)) + 8          # toei: the sheet's hair reaches further
         nx0, ny0, nx1, ny1 = min(x0, int(hi['x'] - m)), min(y0, int(hi['y'] - m)), max(x1, int(hi['x'] + m)), max(y1, int(hi['y'] + m)); nx0, ny0, nx1, ny1 = max(nx0, -260), max(ny0, -260), min(nx1, s.cam.w + 260), min(ny1, s.cam.h + 260)
         if nx1 - nx0 < 4 or ny1 - ny0 < 4: return img
         body = np.zeros((ny1 - ny0, nx1 - nx0, 4), f32); paste(body, img, x0 - nx0, y0 - ny0); roi = (nx0, ny0, nx1, ny1)
@@ -528,6 +542,28 @@ class Draw:
         out = body_ * (1 - hd[..., 3:4]) + hd; out = out * (1 - F[..., None] * body[..., 3:4]) + body * F[..., None]
         s.box = roi; s.fig.info['box'] = roi
         return out
+
+
+def _plug(img, ink, amin, r):
+    """toei: paper pinholes inside the figure and cracks narrower than 2r px (creases where two masses nearly touch, seen at the mask's coarse grid) become ink,
+    so they do not read as beads or stair-steps along the contour"""
+    o = (img[..., 3] >= .5).astype(np.uint8); m = 1 - o; n, lab, st, _ = cv2.connectedComponentsWithStats(m, 4)
+    small = np.nonzero((st[:, cv2.CC_STAT_AREA] < amin) & (st[:, 0] > 0) & (st[:, 1] > 0) & (st[:, 0] + st[:, 2] < m.shape[1]) & (st[:, 1] + st[:, 3] < m.shape[0]))[0]; small = small[small > 0]
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); P_ = r + 1; oc = cv2.morphologyEx(cv2.copyMakeBorder(o, P_, P_, P_, P_, cv2.BORDER_CONSTANT, 0), cv2.MORPH_CLOSE, k)[P_:-P_, P_:-P_]
+    h = np.isin(lab, small) | ((oc > 0) & (m > 0))
+    if not h.any(): return img
+    h = cv2.dilate(h.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; a = img[..., 3:4]; c = np.array(rgb(ink) if isinstance(ink, str) else ink, f32)[:3]
+    img = img.copy(); img[h, :3] = img[h, :3] + c * (1 - a[h]); img[h, 3] = 1.; return img
+
+
+def _islands(S, hit, amin):
+    """shadow as designed shapes: drop shadow specks and fill light pinholes smaller than amin px"""
+    S = S.astype(np.uint8)
+    for v in (1, 0):
+        m = (S == v).astype(np.uint8) & hit.astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        small = np.nonzero(st[:, cv2.CC_STAT_AREA] < amin)[0]; small = small[small > 0]
+        if len(small): S[np.isin(lab, small)] = 1 - v
+    return (S > 0) & hit
 
 
 def resample2(P, step):

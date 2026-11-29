@@ -6,6 +6,7 @@
 from chars.fkit import *
 from chars import fkit as K
 from db import hands as HD
+from db import style as _style
 
 SKIN = ('#8bbb5a', '#4e8550', '#2a563e')
 PINK = ('#f0a08a', '#c06a68', '#8a4450'); PINKL = '#9c3a44'
@@ -37,7 +38,9 @@ E = dict(
 
 
 def ex(e):
-    if isinstance(e, str): return E[e]
+    if isinstance(e, str):
+        if e not in E and _style.toei(): e = dict(shock='startled', surprise='startled', fear='startled').get(e, 'shout' if e in ('scream', 'roar', 'rage') else 'stern')     # style 'toei' only: unknown names (e.g. c3 'shock') no longer fall back to the generic head
+        return E[e]
     if isinstance(e, (tuple, list)): return blend(ex(e[0]), ex(e[1]), e[2])
     return X(**e) if set(e) <= set(X0) else e
 

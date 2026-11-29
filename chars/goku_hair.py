@@ -9,6 +9,7 @@ import numpy as np, math, cv2, cairo
 from db.ink import spl, resample, ribbon, noise1
 from db.kit import contours
 from db.paint import rgb, f32, smooth
+from db import style as _style
 A = np.array
 D2R = math.pi / 180
 
@@ -81,6 +82,44 @@ BASE = dict(
     N4=_b(-130, -.08, (-.82, -.50, -.82), (-.36, -.85, -.30), .44, out=.55, k1=.40, k2=.40, pw=1.3, belly=.06, thick=.6, r0=.42, bias=-.1),
 )
 ORDER = list(BASE)
+# Toei model sheet (refs/goku/head_turn.jpg): three bangs, one tall spike, three big spikes to each side, a fan of big back spikes; the rest is skull cover.
+# Every spike is long and wide at the root so the silhouette reads as 7-9 sharp shapes, not a mop.  Used for style 'base' under style.set('toei').
+_k = dict(out=.92, k1=.46, k2=.42, pw=1.45, belly=.07, thick=.60, r0=.42)
+TOEI = dict(
+    F1=_b(2, .88, (-.66, -.12, .84), (.02, -1.0, -.16), 1.00, out=.50, k1=.50, k2=.56, pw=2.0, belly=.03, asym=.9, thick=.32, bias=.52, cut=.30, r0=.10),
+    F2=_b(12, .86, (-.14, .02, 1.00), (.26, -1.0, -.12), .66, out=.56, k1=.48, k2=.46, pw=1.8, belly=.03, asym=.8, thick=.32, bias=.50, cut=.30, r0=.10),
+    F4=_b(22, .86, (.40, .10, .92), (-.10, -1.0, -.14), .62, out=.55, k1=.48, k2=.48, pw=1.8, belly=.04, asym=-.7, thick=.32, bias=.50, cut=.30, r0=.10),
+    C1=BASE['C1'], C2=BASE['C2'],
+    L1=_b(-4, .99, (-.26, 2.78, -.16), (-.30, .95, -.10), 1.60, **dict(_k, out=.98, pw=1.35, asym=.5, bias=.04, r0=.85)),
+    L2=_b(-44, .84, (-2.10, 1.72, -.16), (-1.0, .16, -.20), 1.50, **dict(_k, asym=.6, bias=.10)),
+    L3=_b(-68, .58, (-2.34, .86, -.24), (-1.0, -.16, -.22), 1.32, **dict(_k, asym=.6, bias=.14)),
+    L4=_b(-88, .30, (-1.86, .18, -.34), (-.90, -.52, -.26), .96, **dict(_k, asym=.6, bias=.10)),
+    T2=_b(20, .99, (.92, 2.10, -.26), (.82, .58, -.24), 1.40, **dict(_k, out=.95, pw=1.35, asym=-.5, bias=-.06, r0=.85)),
+    R1=_b(48, .86, (2.02, 1.36, -.20), (1.0, .04, -.26), 1.42, **dict(_k, asym=-.6, bias=.08)),
+    R2=_b(70, .60, (2.24, .60, -.28), (1.0, -.30, -.26), 1.22, **dict(_k, asym=-.6, bias=.12)),
+    R3=_b(88, .32, (1.78, .06, -.36), (.88, -.60, -.28), .92, **dict(_k, asym=-.6, bias=.09)),
+    SA=BASE['SA'], SC=BASE['SC'], SD=BASE['SD'], SF=BASE['SF'], K1=BASE['K1'], K2=BASE['K2'],
+    B1=_b(180, .96, (-.06, 2.12, -1.12), (-.04, .74, -.70), 1.24, **dict(_k, pw=1.25, thick=.66, bias=-.3, r0=.85)),
+    B2=_b(170, .74, (.26, 1.36, -2.08), (.08, .16, -1.0), 1.16, **dict(_k, pw=1.25, thick=.66, bias=-.3)),
+    B3=_b(190, .42, (-.22, .46, -2.14), (-.06, -.24, -1.0), 1.04, **dict(_k, pw=1.25, thick=.66, bias=-.3)),
+    B6=_b(-128, .74, (-1.46, 1.46, -1.40), (-.64, .26, -.76), 1.06, **dict(_k, pw=1.25, thick=.66, bias=-.2)),
+    B7=_b(128, .74, (1.40, 1.46, -1.34), (.64, .26, -.76), 1.04, **dict(_k, pw=1.25, thick=.66, bias=-.2)),
+    B4=BASE['B4'], B5=BASE['B5'],
+)
+def fan(st, R, k=.55, keys='LRTB'):
+    """Toei cheat: the big spikes are drawn as a fan in the picture plane from every angle.  Each tip's depth (view z, about the skull centre) is cut to k, its length kept (screen growth capped at 1.3)"""
+    c = A([0, .55, -.25]); o = {}
+    for n, q in st.items():
+        if n[0] not in keys: o[n] = q; continue
+        v = R @ (q['tip'] - c); L = np.linalg.norm(v); n2 = np.linalg.norm(v[:2])
+        if n2 < .40 * L: o[n] = q; continue                                   # pointing at or away from the lens: no screen direction to fan along
+        z = v[2] * k; xy = v[:2] * min(1.30, math.sqrt(max(L * L - z * z, 1e-9)) / n2)
+        d = R @ q['d']; d = np.r_[d[:2], d[2] * k]; q = dict(q); q['tip'] = c + R.T @ np.r_[xy, z]; q['d'] = R.T @ (d / np.linalg.norm(d)); o[n] = q
+    return o
+
+
+for _n in ('L1', 'L2', 'L3', 'L4', 'T2', 'R1', 'R2', 'R3', 'B1', 'B2', 'B3', 'B6', 'B7'):           # the sheet's spikes are big: longer from the skull centre, fat at the root
+    _q = dict(TOEI[_n]); _q['tip'] = A([0, .55, -.25]) + (_q['tip'] - A([0, .55, -.25])) * 1.00; _q['w'] = _q['w'] * 1.30; _q['pw'] = 1.15; TOEI[_n] = _q
 
 # Super Saiyan: the same clumps stand up like a flame.  one bang stays and curls on the viewer's left
 SSJ = dict(
@@ -198,6 +237,7 @@ class Hair:
         s.H, s.L, s.seed, s.lw, s.wet, s.painterly, s.detail = H, L, int(seed), lw, wet, painterly, detail
         s.kids = kids; s.flat = flat; s.u = H.s; st = get(style); s.pal = L['hair']; s.bl = []
         wx, wy = (wind, 0.) if np.ndim(wind) == 0 else wind
+        if _style.toei() and st is BASE: st = fan(TOEI, H.R)               # the model-sheet clump set (see TOEI), fanned toward the picture plane
         r = np.random.default_rng(91)
         ph = {k: r.uniform(0, 6.28) for k in ORDER}; st_ = {k: r.uniform(.8, 1.2) for k in ORDER}
         Rinv = H.R.T; g = Rinv @ A([0, -1., 0])
@@ -295,6 +335,7 @@ class Hair:
     def fill_blade(s, cel, b):
         pal = s.pal; t = b.t; n = len(t); r = np.random.default_rng(s.seed * 7 + int(hash_(b.k) * 9999))
         g0, g1 = b.C[0], b.C[int(n * .62)]
+        if _style.toei(): return s.fill_toei(cel, b)
         cel.grad(b.P, g0, g1, [(0, pal['root'], 1), (.55, pal['base'], 1), (1, pal['base'], 1)]) if np.hypot(*(g1 - g0)) > 4 else cel.fill(b.P, pal['base'])
         if s.u < 26: return
         big = s.u > 60
@@ -324,6 +365,15 @@ class Hair:
                 t2 = t1 + .04; cel.fill(A([e_(t2, .16), e_(t2 + .05, .18 + .18 * k_), e_(t2 + .13, .12), e_(t2 + .07, .10)]), pal['hi'])
                 if not pal.get('dark'): t3 = t0 + .04; cel.fill(A([e_(t3, .60), e_(t3 + .08, .76), e_(t3 + .20, .70), e_(t3 + .12, .58)]), mixc(pal['hi'], pal['light'], .4))
         cel.unclip()
+
+    def fill_toei(s, cel, b):
+        """Toei black hair: one flat clump and, on the lit side of the big ones, one long hard highlight wedge from the ridge (no gradient, no mid facets)"""
+        pal = s.pal; t = b.t; n = len(t); dark = pal.get('dark'); cel.fill(b.P, pal['shade'] if dark else pal['base'])
+        if s.u < 26: return
+        tl, tr = s.tone(b, 1), s.tone(b, -1); ma, mb = float(tl[8:26].mean()), float(tr[8:26].mean()); lit = (b.A if ma >= mb else b.B) if dark else (b.B if ma >= mb else b.A)
+        if max(ma, mb) < .05 or b.hw.max() < .06 * s.u or b.k[0] in 'NB' and max(ma, mb) < .4: return
+        a0 = max(.08, q_(b, 'cut') * .5 + .06); w = np.interp(t, [0, a0, a0 + .14, .55, .80, .93, 1], [0, 0, .30, .34, .22, 0, 0])
+        E = lit + (b.R - lit) * w[:, None]; i0 = int(n * a0); cel.clip(b.P); cel.fill(np.vstack([lit[i0:], E[i0:][::-1]]), pal['hi'] if dark else pal['shade']); cel.unclip()
 
     def paint_blade(s, cel, b):
         """close-up finish: long cut needles of tone and strands that follow the blade (silver like cut metal, gold like flame)"""
@@ -369,7 +419,7 @@ class Hair:
         pal = s.pal; n = len(b.t); w = s.w_line(); cut = q_(b, 'cut'); inner = mixc(pal['line'], pal['shade'], pal.get('inmix', .0))
         for e, k0, sd in ((b.A, cut, 0), (b.B, cut * .8, 1)):
             i0 = int(n * k0); cel.line(e[i0:], w, pal['line'], taper=(.42, .10), press=.30, seed=s.seed * 17 + sd + int(hash_(b.k) * 997), tremor=.15, tmin=.10)
-        if s.u < 60: return
+        if s.u < 60 or _style.toei(): return
         # interior lines: start at the tip, or at the root
         r = np.random.default_rng(int(hash_(b.k) * 9999) + 3); m = 1 if b.hw.max() < .12 * s.u else 2
         for j in range(m):
@@ -384,7 +434,7 @@ class Hair:
     def _do(s, cel, bl):
         for b in bl:
             s.fill_blade(cel, b)
-            if s.painterly and s.u > 120: s.paint_blade(cel, b)
+            if s.painterly and s.u > 120 and not _style.toei(): s.paint_blade(cel, b)
             s.ink_blade(cel, b)
 
     def back(s, cel):

@@ -1,6 +1,7 @@
 """Heads for db.hero3: hands the posed head to the head lanes (chars/goku, vegeta, frieza, gohan, piccolo) and draws a small clean head of its own for far figures."""
-import numpy as np, math, cv2, inspect, importlib
+import numpy as np, math, cv2, inspect, importlib, os, sys, traceback
 from .paint import rgb, f32
+from . import style as _style
 from .ink import Cel, spl, resample
 from . import kit
 from .head3 import Head
@@ -13,6 +14,14 @@ PROP = dict(goku=dict(a=A_), vegeta=dict(a=A_, nose=(.10, -.04, -.43, -.49, .18)
             frieza=dict(a=[(-1.0, .10), (-.965, .20), (-.89, .31), (-.74, .44), (-.54, .545), (-.30, .605), (-.05, .645), (.2, .69), (.42, .73), (.62, .735), (.8, .63), (.93, .40), (1.0, .06)], nose=(.06, -.14, -.40, -.45, .115)))
 HAIR = dict(black=('#4a5680', '#1d1b27', '#0c0b12', '#08070c'), gold=('#fff6b0', '#ffd95a', '#e08f22', '#7a3d0c'), silver=('#ffffff', '#dfe5f0', '#93a3c2', '#39425e'))
 _heads = {}
+_seen = set()
+
+
+def loud(where, char, ex):
+    """a head lane failed: print the traceback once per error (stderr), and raise under style 'toei' or GO_HEAD_STRICT=1 instead of drawing the generic head"""
+    k = (where, char, repr(ex))
+    if k not in _seen: _seen.add(k); print('!! head lane %s failed for %s: %r' % (where, char, ex), ''.join(traceback.format_exception(type(ex), ex, ex.__traceback__)), sep='\n', file=sys.stderr, flush=True)
+    if _style.toei() or os.environ.get('GO_HEAD_STRICT'): raise ex
 
 
 def head_for(char):
@@ -60,7 +69,7 @@ def match_light(char, pal, lc, skin, name):
             fv = [_hex(c) for c in pal('fv')]; return dict(sk=sk[1], sh=sk[2], dp=sk[3], hi=sk[0], ln=ink, dm=fv[1], ds=fv[2], dh=_hex(_mixc(pal('fv')[0], '#ffffff', .6)), d2=fv[0], eye=mul('#f8f4ff', pal.litmul), iris='#e0202e', lip=mul('#120c1a', pal.mul), rim=None, key=tuple(float(v) for v in l))
         from chars import fkit as FK
         L = dict(FK.LIGHT[LMAP['fkit'].get(name, 'day')]); L.update(mul=(tuple(pal.mul), tuple(pal.shmul), tuple(pal.shmul)), ld=(float(l[0]), float(l[1])), line=ink, rim=[], white=(mul('#ffffff', pal.mul), mul('#cdd3e6', pal.shmul)), side=float(np.interp(az, [0, 30, 60, 90, 130], [-1., -.6, -.35, 0., .8]))); return L
-    except Exception: return None
+    except Exception as ex: loud('light', char, ex); return None
 
 
 def _try(names, *a):
@@ -87,7 +96,7 @@ def lane(char):
             def fn(cel, H, i): m.Frieza.of(H, **{k: i[k] for k in ('expr', 'light', 'f', 'glow') if k in i}).draw(cel, neck=False)
             fn.parts = False; return fn
     except Exception as e:
-        return None
+        loud('import', char, e); return None
     return None
 
 
@@ -124,7 +133,7 @@ def render(s, hi, roi):
             if L is not None: return None, L if L.shape[:2] == (ny1 - ny0, nx1 - nx0) else _crop(L, roi)
         except Exception as ex:
             if s.head_fn is not None and s.head_fn != 'lane': raise
-            s.fig.head_error = repr(ex)
+            s.fig.head_error = repr(ex); loud('draw', char, ex)
     if hi['s'] < 3.2: return speck(s, hi, style, cel_of)
     return own(s, hi, H, roi, style, info, cel_of)
 

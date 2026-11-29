@@ -32,9 +32,10 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 
 - `film.py`: the timeline, 41 `(id, first frame, frames)`, `N = 2800`; asserts contiguity (`film.py:13`).
 - `shots/<id>.py`: one `class Shot` per shot (`id`, `n`, `finish`, `EVENTS`, `setup()`, `frame(f)`); `shots/<id>_fig.py` = hook files.
-- `chars/`: characters (Goku, kid Goku, Gohan, Piccolo, Vegeta, Frieza, friends, chibi family) and per-shot placements `chars/figs_lead.py`.
+- `chars/`: characters (Goku, kid Goku, Gohan, Piccolo, Vegeta, Frieza, friends, chibi family) and per-shot placements `chars/figs_lead.py`. `chars/d2/`: 2-D cel specs drawn from references (`db/sheet2d.py`), not used by any shot yet.
 - `db/`: picture engine: paint/comp/ink/cam, 3-D fighters `hero3.py` + `h3_*.py`, `ki*`, `phys*`, `land*`, `sky*`, `letters*`, props.
-- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `sheet.sh`, `rough.sh`.
+- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `sheet.sh`, `rough.sh`; character look lab `char_lab.py`, `char_score.py`, `char_sheet.py`; reference-to-drawing loop `ref_look.py`.
+- `refs/`: model-sheet references (generated images, looked at only, never loaded by the film); `look/`: look studies and proof sheets (`look/ref2d/README.md`).
 - `audio/`: `make_score.mjs` -> `score.json`; `voice*.mjs`; `band.mjs` + `band_arr.mjs` + `inst_*.mjs`; `sfx_*.mjs` + `cues.mjs`; `mix.mjs`. `audio/v1/`, `voice_tract_v1.mjs` = legacy.
 - `cache/` plates, `out/` shot videos + stems, `qa/` stills, `dist/` final: all git-ignored except `.gitkeep`.
 - `.mm/env/`: the Python + ffmpeg env (git-ignored). Tools use `.mm/env/bin/{python,ffmpeg,ffprobe}` when present, else the running Python and `ffmpeg`/`ffprobe` on `PATH` (`tools/film.py:7-8`).
@@ -80,6 +81,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Step-by-step recipes (fix a shot, new character, re-time, sound, deps) | `docs/TASKS.md` |
 | Terms (shot id, local frame, plate, lane, cue, stem) | `docs/DOMAIN.md` |
 | Skills for brief -> shots, characters, camera, fights, sound, render + QA | `.agents/skills/<name>/SKILL.md` [?] added by a separate PR, not present yet |
+| Draw a new character / creature / prop from a reference image so it looks good | `.agents/skills/go-draw-from-reference/SKILL.md`, results `look/ref2d/README.md` |
 | How these docs were verified | `docs/HARNESS-REPORT.md` |
 | Build order as the author wrote it | `README.md` |
 

@@ -6,6 +6,7 @@ from db.paint import rgb, f32, smooth, mix
 from db.ink import Cel, spl, resample
 from db.kit import rim, para
 from chars.dbface import Face, blade, side_poly, scalp, neck_poly
+from db import style as _style
 
 PROPS = dict(a=[(-1.0, .14), (-.97, .28), (-.91, .41), (-.78, .525), (-.56, .615), (-.30, .655), (-.05, .675), (.2, .69), (.42, .695), (.62, .67), (.8, .55), (.93, .34), (1.0, .05)],
              f=[(-1.0, .66), (-.92, .74), (-.8, .75), (-.64, .77), (-.46, .77), (-.28, .755), (-.06, .735), (.06, .75), (.2, .80), (.4, .80), (.6, .73), (.8, .55), (.93, .32), (1.0, .05)],
@@ -36,6 +37,30 @@ FRONT = [((.0, .56, .66), (.02, 1.72, .30), (0, .05, .18), .15), ((.14, .66, .60
 LINE_ = [(0, .40), (.035, .46), (.10, .585), (.20, .70), (.31, .765), (.42, .755), (.505, .68), (.555, .57), (.585, .45), (.60, .32), (.615, .18), (.632, .06), (.648, -.06), (.655, -.16)]   # hairline, right half
 
 
+# Toei model sheet (refs/vegeta/head_turn.jpg, face_34.jpg): a tall flame of 7 big spikes in front and a fan behind, no fringe, a sharp M hairline
+T_TOP = [((0, .70, .30), (0, 3.05, -.55), (0, .12, .22), .46)] + [b for q in (1, -1) for b in (((q * .30, .68, .28), (q * .70, 2.80, -.52), (q * .08, .06, .20), .42), ((q * .56, .46, .06), (q * 1.36, 2.24, -.58), (q * .26, -.02, .14), .44),
+         ((q * .64, .36, -.18), (q * 1.52, 1.56, -.70), (q * .26, -.08, .06), .38), ((q * .58, .44, -.40), (q * 1.30, 1.02, -.86), (q * .18, -.12, 0), .26))]
+T_BACK = [((0, .78, -.42), (0, 2.72, -1.25), (0, .14, -.14), .50), ((0, .30, -.72), (0, 1.70, -1.72), (0, .04, -.2), .42)] + [b for q in (1, -1) for b in (((q * .36, .62, -.50), (q * .82, 2.30, -1.35), (q * .1, .08, -.16), .44),
+          ((q * .40, .30, -.64), (q * 1.06, 1.52, -1.45), (q * .1, 0, -.14), .36), ((q * .20, .0, -.74), (q * .42, .80, -1.60), (0, -.04, -.14), .30))]
+T_LINE = [(0, .30), (.05, .42), (.12, .62), (.20, .80), (.26, .88), (.36, .86), (.46, .80), (.54, .72), (.59, .62), (.61, .50), (.625, .38), (.635, .26), (.648, .14), (.655, .04)]
+
+
+def _grow(T, k=1.25, kr=1.30):
+    """the sheet's flame is tall: tips further from the skull top, blades wider"""
+    o = []
+    for r, t, b, rad in T:
+        r, t = np.array(r, float), np.array(t, float); c = np.array([0, .5, -.3]); o.append((tuple(r), tuple(c + (t - c) * k), b, rad * kr))
+    return o
+
+
+T_TOP, T_BACK = _grow(T_TOP, 1.08, 1.45), _grow(T_BACK, 1.08, 1.40)
+
+
+def hairset():
+    """(TOP, BACK, FRONT, LINE) of the current picture style"""
+    return (T_TOP, T_BACK, [], T_LINE) if _style.toei() else (TOP, BACK, FRONT, LINE_)
+
+
 _HY = np.array([p[1] for p in LINE_[::-1]] + [.80, .90, 1.0]); _HX = np.array([p[0] for p in LINE_[::-1]] + [.10, .02, .0])
 
 
@@ -47,6 +72,9 @@ def _theta(y):
 class Vegeta:
     def __init__(self, cx, cy, s, yaw=0., pitch=0., roll=0., expr='pride', light='night', f=0, wet=0., wind=0., scratch=0., lw=None, persp=.10, hair_drop=0., seed=3, **over_):
         self.e = dict(EXPR[expr] if isinstance(expr, str) else expr); self.e.update(over_); self.L = dict(LIGHTS[light] if isinstance(light, str) else light)
+        if _style.toei():                                         # Toei Vegeta: a permanent scowl (inner brows pressed down, narrower eyes), no blush, small pupils
+            bi, bo = self.e['brow']; self.e['brow'] = (bi - .05, bo + .03); self.e['blush'] = 0; self.e['eo'] = min(self.e['eo'], .86) if self.e['eo'] <= 1 else self.e['eo']; self.e['tiny'] = self.e.get('tiny', 1.) * .80
+            if self.e.get('jaw', 0) > .1: self.e['jaw'] = .1 + (self.e['jaw'] - .1) * .45
         self.F = Face(PROPS, cx, cy, s, yaw, pitch, roll, self.e.get('jaw', 0.), persp); self.s, self.yaw = s, yaw; self.f, self.wet, self.wind, self.scr, self.drop, self.seed = f, wet, wind, scratch, hair_drop, seed
         self.lw = lw or self.F.lw
     @classmethod
@@ -62,8 +90,9 @@ class Vegeta:
         return out
 
     def hair_blade(self, c, b, inner=True, lo=.0):
-        L = self.L; key = L['key']; c.fill(b['poly'], L['hr'])
-        sh, lit = side_poly(b, key[0], key[1], .05, .0, 1.); c.shade(sh, L['hs'], b['poly'])
+        L = self.L; key = L['key']; c.fill(b['poly'], L['hr'] if not _style.toei() else L['hs'])
+        sh, lit = side_poly(b, key[0], key[1], .05, .0, 1.)
+        if not _style.toei(): c.shade(sh, L['hs'], b['poly'])
         if b['rad'].max() > 5:   # a hard highlight facet on the lit side
             S = b['S']; E = S + (lit - S) * .86; I = S + (lit - S) * .46; n = len(S); a, z = int(n * .22), int(n * .74)
             tt = np.linspace(0, 1, z - a)[:, None]; In = E[a:z] + (I[a:z] - E[a:z]) * np.sin(np.pi * tt) ** .7
@@ -73,7 +102,8 @@ class Vegeta:
 
     def draw(self, c, neck=True, hair=True):
         F, L, e = self.F, self.L, self.e; lw = self.lw; P, C = F.P, F.C; yaw = self.yaw
-        back = sorted(self._blades(BACK), key=lambda b: b['depth']); top = sorted(self._blades(TOP), key=lambda b: b['depth']); front = sorted(self._blades(FRONT), key=lambda b: b['depth'])
+        TOP_, BACK_, FRONT_, LINE = hairset(); tz = _style.toei()
+        back = sorted(self._blades(BACK_), key=lambda b: b['depth']); top = sorted(self._blades(TOP_), key=lambda b: b['depth']); front = sorted(self._blades(FRONT_), key=lambda b: b['depth'])
         if hair:
             for b in [b for b in back]: self.hair_blade(c, b)
             for b in [b for b in top if b['depth'] < -.25]: self.hair_blade(c, b)
@@ -87,23 +117,24 @@ class Vegeta:
         if F.H.ear(order[0])['vis'] > -.15: ear(order[0])
         facing = float(F.H.R[2][2]) > -.10; c.fill(F.H.under(), L['dp']) if facing else None; c.fill(fc, L['sk']) if facing else None
         for p in F.planes(L['key'], .06): c.shade(p, L['sh'], fc)
-        for p in F.planes(L['key'], -.42): c.shade(p, L['dp'], fc)
+        if not _style.toei():
+            for p in F.planes(L['key'], -.42): c.shade(p, L['dp'], fc)
         self.features(c, fc)
         self.outline(c, fc)
-        if hair: scalp(F, c, _theta, L['hr'])
+        if hair: scalp(F, c, _theta if not tz else (lambda y: max(_theta(y), 1.50 if y < .80 else _theta(y))), L['hr'])          # toei: no sideburn, the hair starts behind the ear
         if F.H.ear(order[1])['vis'] > .02: ear(order[1])
         if hair:
-            hl = [np.array([(x * sd, y) for x, y in LINE_]) for sd in (-1, 1)]
+            hl = [np.array([(x * sd, y) for x, y in LINE]) for sd in (-1, 1)]
             ring = np.vstack([hl[0][::-1], hl[1][1:]]); cap = np.vstack([P(spl(ring, False, (), 5)), P([(.66, .5), (.60, .78), (.30, .95), (0, .99), (-.30, .95), (-.60, .78), (-.66, .5)])])
             c.fill(cap, L['hr'])
             for b in [b for b in top if b['depth'] >= -.25]: self.hair_blade(c, b, lo=.12)
             for b in front: self.hair_blade(c, b, lo=.18)
             for sd in (-1, 1):
                 h = P(spl(hl[(sd + 1) // 2], False, (), 6)); self.line(c, h, 3.0, taper=(.3, .25))
-                if F.vis(.55 * sd, .4) > .1:     # hairline teeth: small wedges that bite into the forehead
+                if F.vis(.55 * sd, .4) > .1 and not tz:     # hairline teeth: small wedges that bite into the forehead
                     r = np.random.default_rng(5)
                     for k in range(5):
-                        i = 2 + k * 2; a = np.array(LINE_[min(i, 12)]) * (sd, 1); z = np.array(LINE_[min(i + 1, 13)]) * (sd, 1); m = (a + z) / 2 + np.array([-.035 * sd, -.05]) * (.6 + .5 * r.random())
+                        i = 2 + k * 2; a = np.array(LINE[min(i, 12)]) * (sd, 1); z = np.array(LINE[min(i + 1, 13)]) * (sd, 1); m = (a + z) / 2 + np.array([-.035 * sd, -.05]) * (.6 + .5 * r.random())
                         c.fill(P([a, m, z]), L['hr'])
         return self
 
