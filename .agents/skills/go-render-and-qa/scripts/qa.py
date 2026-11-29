@@ -167,8 +167,9 @@ def film_qa(a):
         fr = frames_of(p); m = metrics(fr); m['frames'] = len(fr); m['want'] = n; rep['shots'][s] = m; rows.append((s, fr))
         allow = [int(e['lf']) for e in ev if e['shot'] == s and re.search(r'impact|hit|flash|white|black|hold|silence|still|freeze|cut', e['kind'] + ' ' + str(e['opts'].get('note', '')))]
         allow += sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and 'to' in e['opts'] and re.search(r'hold|silence|still|freeze|white|black|stop|flash|impact', e['kind'])], [])   # only picture holds, not sound beds (rain to=...)
-        rng_ = lambda rx: sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and re.search(rx, e['kind'] + ' ' + str(e['opts'].get('note', '')))], [])        # kind or note (a1: 'silence', note 'black')
-        dark = rng_(r'impact|black|fade|cut'); light = rng_(r'impact|white|flash')      # a white flash does not excuse a black frame, and vice versa
+        rng_ = lambda kx, nx: sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and (re.search(kx, e['kind']) or re.search(nx, str(e['opts'].get('note', '')), re.I))], [])
+        dark = rng_(r'impact|black|fade|cut', r'^black|black (screen|frame)|to black|cut to black')      # kind, or a note that says the SCREEN is black (a1: 'silence', note 'black; ...')
+        light = rng_(r'impact|white|flash', r'^white|white (screen|frame)|to white|white-?out')         # a white flash does not excuse a black frame, and vice versa
         rep['defects'] += [(s,) + d for d in defects(fr, allow=allow, dark=dark, light=light)]
         if len(fr) != n: rep['defects'].append((s, f'{len(fr)} frames, film.py says {n}'))
     sheet(rows, f'{out}/contact_sheet.jpg')
