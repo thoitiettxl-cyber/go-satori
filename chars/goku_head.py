@@ -151,9 +151,9 @@ def getx(e, **over):
 def toei_face(X):
     """Toei model-sheet face (refs/goku/face_34.png, expressions.jpg): taller, wider angular eyes with a heavy upper lid, a small black pupil, thicker brows set a little higher, the cheekbone break drawn"""
     X = dict(X)
-    if X.get('closed', 0) < .5: X['U'] = list(A(X['U'], float) * 1.50 + .010); X['Lo'] = list(A(X['Lo'], float) * 1.16)
-    X['xi'] = X['xi'] - .015; X['xo'] = X['xo'] + .065; X['iris'] = X['iris'] * .88; X['irish'] = 1.38; X['lidw'] = X['lidw'] * 1.5
-    X['bt'] = list(A(X['bt'], float) * 1.40); X['B'] = [(x, y + .018) for x, y in X['B']]; X['cheekline'] = max(X['cheekline'], .5); X['crease'] = 0.; X['gy'] = X['gy'] + .010
+    if X.get('closed', 0) < .5: X['U'] = list(A(X['U'], float) * .92 + A([-.006, .002, .010, .016, .020])); X['Lo'] = list(A(X['Lo'], float) * .80)     # a narrow opening: the lid line slopes down to the nose, the lower lid flat
+    X['xi'] = X['xi'] - .015; X['xo'] = X['xo'] + .025; X['iris'] = X['iris'] * .80; X['irish'] = 1.75; X['lidw'] = X['lidw'] * 2.0
+    X['bt'] = list(A(X['bt'], float) * 1.10); X['B'] = [(x, y + .018) for x, y in X['B']]; X['cheekline'] = max(X['cheekline'], .5); X['crease'] = 0.; X['gy'] = X['gy'] + .010
     if X['jaw'] > .1: X['jaw'] = .1 + (X['jaw'] - .1) * .45; X['hw'] = min(X['hw'], .21); X['mL'] = list(A(X['mL'], float) * .70)       # the Toei shout: a big but compact mouth, the face stays short
     X['tU'] = X['tU'] * .6; X['tL'] = X['tL'] * .5; X['gum'] = 0.; X['vein'] = 0.; X['tendon'] = 0.; X['wrink'] = X['wrink'] * .3; X['naso'] = X['naso'] * .3; X['black'] = 0.     # no old-man creases
     return X

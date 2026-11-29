@@ -20,6 +20,7 @@ SHEET = P(root=(.012, 0, -.006), pel=(2, 4, -4), wst=(0, -3, 3), cst=(-5, -3, 5)
 # the punch at the lens: right fist straight at the camera, left arm pulled back, body leaning in
 LENS = P(lead='root', root=(-.02, .10, -.12), pel=(14, -4, 26), wst=(10, -4, 12), cst=(12, -6, 14), nck=(-10, 4, -20), hed=(-12, 4, -16), cR=(5, 8), cL=(2, -3), hR=(-.16, 1.0, .10), hL=(.56, -.40, -.06),
          eR=(1, 0, -.4), eL=(.5, -1, .3), wR=(-80, -4, 0), gL='fist', gR='fist', fL=(.11, .26, .045), fR=(.06, -.34, .08), kL=(.15, 1, 0), kR=(-.1, 1, -.3), tL=(6, 0, 0), tR=(26, -38, 38))
+FACEUP = dict(nck=(-2, 1, -3), hed=(-9, 2, -4))
 EXPR = dict(goku=('smirk', 'smirk', 'scream'), vegeta=('pride', 'pride', 'shout'))
 
 
@@ -33,12 +34,13 @@ def views(char):
     ef, es, ea = EXPR[char]; out = []
     F = Fig(char).pose(SHEET).place(0, 0, 0, heading=math.pi * .80); hz = F.skel().H                                # full body, 3/4 toward the lens
     out.append(('stand', F, Camera3D((0, -3.05 * hz / 1.76, 1.05 * hz / 1.76), (0, 0, .90 * hz / 1.76), focal=1500.), dict(expr=dict(expr=es))))
-    F = Fig(char).pose(SHEET).place(0, 0, 0, heading=math.pi * .78)                                                 # head and shoulders, 3/4, facing the viewer's left
+    F = Fig(char).pose(P(SHEET, **FACEUP)).place(0, 0, 0, heading=math.pi * .78)                                    # head and shoulders, 3/4, facing the viewer's left, chin up (the neck shows, as in face_34)
     h = F.skel().head; up = .14 * hz / 1.76 if char == 'vegeta' else 0.                                            # Vegeta's flame is taller: frame it whole
     out.append(('face', F, Camera3D(h + np.array([0, -.84 - up * 1.6, up]), h + np.array([0, 0, up]), focal=1500.), dict(expr=dict(expr=ef))))
     F = Fig(char).pose(LENS).place(0, 0, 0, heading=math.pi * 1.06); sk = F.skel()                                     # the fist at the lens
-    fist = sk.spot('fistR'); hd = sk.head; k = hz / 1.76; d = (fist - hd) / np.linalg.norm(fist - hd); side = np.cross(d, [0, 0, 1.]); eye = fist + d * .42 * k - side * .28 * k + np.array([0, 0, .10]) * k
-    out.append(('action', F, Camera3D(eye, fist * .42 + hd * .58 + np.array([0, 0, -.06]) * k, focal=1750.), dict(expr=dict(expr=ea))))
+    fist = sk.spot('fistR'); hd = sk.head; k = hz / 1.76; d = (fist - hd) / np.linalg.norm(fist - hd); side = np.cross(d, [0, 0, 1.]); side /= np.linalg.norm(side); upv = np.cross(side, d)
+    eye = fist + d * .34 * k - side * .24 * k + upv * .15 * k                                                       # on the head->fist axis, a little above it: the fist sits low-left in front of the shoulder (refs/goku/action_punch.png)
+    out.append(('action', F, Camera3D(eye, fist * .45 + hd * .55, focal=1450.), dict(expr=dict(expr=ea))))
     return out
 
 

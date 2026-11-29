@@ -179,6 +179,7 @@ class Draw:
         if not s.ink_only: s.decals(); s.discs(); s.lines(); s.muscle_lines()
         img = s.cel.rgba(); s.anchors()
         if s.head and 'head' in lid: img = s.head_pass(img)
+        if s.toei: img = _plug(img, s.ink, max(40., (s.px * .008) ** 2), max(2, int(round(2.5 / s.g))))
         return img, s.box
 
     def light_pass(s):
@@ -488,7 +489,7 @@ class Draw:
                 if len(ii) >= 3: P = Q[ii]
             L = np.hypot(*np.diff(P, axis=0).T).sum()
             if L < max(3.5, s.px * .010) and not closed and not s.toei: continue
-            if s.toei and L < max(10., s.px * .022) * (2.5 if closed else 1.): continue                     # toei: no dashes, crumbs or tiny rings of line
+            if s.toei and L < max(10., s.px * .022) * (2.5 if closed else 1.): continue                     # toei: no dashes, crumbs or tiny rings of line (pinholes are plugged by _plug)
             w = {1: s.wo, 2: s.wo * (.80 if not s.toei else .60), 3: s.wf * 1.1}[int(v)]; nm = s.lname[li] if li < 900 and wl is None else ''
             if nm.startswith('hand'): w *= .66 if s.px > 250 else .8
             if nm.startswith(('lap', 'bend', 'knot', 'ucol')): w *= .78
@@ -541,6 +542,18 @@ class Draw:
         out = body_ * (1 - hd[..., 3:4]) + hd; out = out * (1 - F[..., None] * body[..., 3:4]) + body * F[..., None]
         s.box = roi; s.fig.info['box'] = roi
         return out
+
+
+def _plug(img, ink, amin, r):
+    """toei: paper pinholes inside the figure and cracks narrower than 2r px (creases where two masses nearly touch, seen at the mask's coarse grid) become ink,
+    so they do not read as beads or stair-steps along the contour"""
+    o = (img[..., 3] >= .5).astype(np.uint8); m = 1 - o; n, lab, st, _ = cv2.connectedComponentsWithStats(m, 4)
+    small = np.nonzero((st[:, cv2.CC_STAT_AREA] < amin) & (st[:, 0] > 0) & (st[:, 1] > 0) & (st[:, 0] + st[:, 2] < m.shape[1]) & (st[:, 1] + st[:, 3] < m.shape[0]))[0]; small = small[small > 0]
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)); P_ = r + 1; oc = cv2.morphologyEx(cv2.copyMakeBorder(o, P_, P_, P_, P_, cv2.BORDER_CONSTANT, 0), cv2.MORPH_CLOSE, k)[P_:-P_, P_:-P_]
+    h = np.isin(lab, small) | ((oc > 0) & (m > 0))
+    if not h.any(): return img
+    h = cv2.dilate(h.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; a = img[..., 3:4]; c = np.array(rgb(ink) if isinstance(ink, str) else ink, f32)[:3]
+    img = img.copy(); img[h, :3] = img[h, :3] + c * (1 - a[h]); img[h, 3] = 1.; return img
 
 
 def _islands(S, hit, amin):

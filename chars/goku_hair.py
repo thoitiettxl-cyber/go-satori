@@ -119,7 +119,7 @@ def fan(st, R, k=.55, keys='LRTB'):
 
 
 for _n in ('L1', 'L2', 'L3', 'L4', 'T2', 'R1', 'R2', 'R3', 'B1', 'B2', 'B3', 'B6', 'B7'):           # the sheet's spikes are big: longer from the skull centre, fat at the root
-    _q = dict(TOEI[_n]); _q['tip'] = A([0, .55, -.25]) + (_q['tip'] - A([0, .55, -.25])) * 1.18; _q['w'] = _q['w'] * 1.40; _q['pw'] = 1.15; TOEI[_n] = _q
+    _q = dict(TOEI[_n]); _q['tip'] = A([0, .55, -.25]) + (_q['tip'] - A([0, .55, -.25])) * 1.00; _q['w'] = _q['w'] * 1.30; _q['pw'] = 1.15; TOEI[_n] = _q
 
 # Super Saiyan: the same clumps stand up like a flame.  one bang stays and curls on the viewer's left
 SSJ = dict(
