@@ -22,3 +22,6 @@ tools/*
 !tools/pops.py
 !tools/sheet.sh
 !tools/rough.sh
+!tools/char_lab.py
+!tools/char_score.py
+!tools/char_sheet.py

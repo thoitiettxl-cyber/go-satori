@@ -4,6 +4,7 @@ from db.head3 import Head
 from db.ink import spl, resample, Cel
 from db.kit import outline, svg
 from db.paint import rgb, f32, smooth
+from db import style as _style
 from .goku_hair import mixc, _c
 from .goku_light import IRIS
 A = np.array
@@ -247,6 +248,9 @@ class Face:
         c, H, L = s.c, s.H, s.L
         if H.pitch > .05: c.fill(H.under(), s.skin(2) if L['amt'] > .5 else s.skin(1))
         c.fill(s.F, s.skin(0)); c.clip(s.F)
+        if _style.toei():                                     # Toei skin: one base, one hard shadow: no blush or chin gradient, no second shadow
+            for p in s.shadow_polys(): c.fill(p, s.skin(1))
+            s.hair_cast(); c.unclip(); return
         for q in (-1, 1):
             if H.vis(.36 * q, -.22): rad(c, s.F, H.Pc([(.40 * q, -.27)])[0], .24 * s.u, L['blush'], .10 + .26 * s.X['blush'], ry=.15 * s.u, rot=H.roll)
         rad(c, s.F, s.N([(0, -.38, 1)])[0], .13 * s.u, L['blush'], .16)

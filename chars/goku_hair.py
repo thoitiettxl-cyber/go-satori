@@ -9,6 +9,7 @@ import numpy as np, math, cv2, cairo
 from db.ink import spl, resample, ribbon, noise1
 from db.kit import contours
 from db.paint import rgb, f32, smooth
+from db import style as _style
 A = np.array
 D2R = math.pi / 180
 
@@ -81,6 +82,7 @@ BASE = dict(
     N4=_b(-130, -.08, (-.82, -.50, -.82), (-.36, -.85, -.30), .44, out=.55, k1=.40, k2=.40, pw=1.3, belly=.06, thick=.6, r0=.42, bias=-.1),
 )
 ORDER = list(BASE)
+TOEI_DROP = ('L5', 'R4', 'N1', 'N2', 'N3', 'N4', 'SB', 'SE', 'F3')          # model-sheet read: fewer, bigger clumps
 
 # Super Saiyan: the same clumps stand up like a flame.  one bang stays and curls on the viewer's left
 SSJ = dict(
@@ -202,7 +204,7 @@ class Hair:
         ph = {k: r.uniform(0, 6.28) for k in ORDER}; st_ = {k: r.uniform(.8, 1.2) for k in ORDER}
         Rinv = H.R.T; g = Rinv @ A([0, -1., 0])
         for i, k in enumerate(list(st) + [None] * 0):
-            if k in drop: continue
+            if k in drop or (_style.toei() and st is BASE and k in TOEI_DROP): continue
             s._add(k, st[k], f, wx, wy, wet, ph.get(k, 0.), st_.get(k, 1.), Rinv, g, lift)
         for j, q in enumerate(extra): s._add('X%d' % j, q, f, wx, wy, wet * .3, j * 1.7, 1., Rinv, g, 0.)
         s.bl.sort(key=lambda b: b.dp)
@@ -295,6 +297,7 @@ class Hair:
     def fill_blade(s, cel, b):
         pal = s.pal; t = b.t; n = len(t); r = np.random.default_rng(s.seed * 7 + int(hash_(b.k) * 9999))
         g0, g1 = b.C[0], b.C[int(n * .62)]
+        if _style.toei(): return s.fill_toei(cel, b)
         cel.grad(b.P, g0, g1, [(0, pal['root'], 1), (.55, pal['base'], 1), (1, pal['base'], 1)]) if np.hypot(*(g1 - g0)) > 4 else cel.fill(b.P, pal['base'])
         if s.u < 26: return
         big = s.u > 60
@@ -324,6 +327,15 @@ class Hair:
                 t2 = t1 + .04; cel.fill(A([e_(t2, .16), e_(t2 + .05, .18 + .18 * k_), e_(t2 + .13, .12), e_(t2 + .07, .10)]), pal['hi'])
                 if not pal.get('dark'): t3 = t0 + .04; cel.fill(A([e_(t3, .60), e_(t3 + .08, .76), e_(t3 + .20, .70), e_(t3 + .12, .58)]), mixc(pal['hi'], pal['light'], .4))
         cel.unclip()
+
+    def fill_toei(s, cel, b):
+        """Toei black hair: one flat clump and, on the lit side of the big ones, one long hard highlight wedge from the ridge (no gradient, no mid facets)"""
+        pal = s.pal; t = b.t; n = len(t); dark = pal.get('dark'); cel.fill(b.P, pal['shade'] if dark else pal['base'])
+        if s.u < 26: return
+        tl, tr = s.tone(b, 1), s.tone(b, -1); ma, mb = float(tl[8:26].mean()), float(tr[8:26].mean()); lit = (b.A if ma >= mb else b.B) if dark else (b.B if ma >= mb else b.A)
+        if max(ma, mb) < .05 or b.hw.max() < .06 * s.u or b.k[0] in 'NB' and max(ma, mb) < .4: return
+        a0 = max(.08, q_(b, 'cut') * .5 + .06); w = np.interp(t, [0, a0, a0 + .14, .55, .80, .93, 1], [0, 0, .30, .34, .22, 0, 0])
+        E = lit + (b.R - lit) * w[:, None]; i0 = int(n * a0); cel.clip(b.P); cel.fill(np.vstack([lit[i0:], E[i0:][::-1]]), pal['hi'] if dark else pal['shade']); cel.unclip()
 
     def paint_blade(s, cel, b):
         """close-up finish: long cut needles of tone and strands that follow the blade (silver like cut metal, gold like flame)"""
@@ -384,7 +396,7 @@ class Hair:
     def _do(s, cel, bl):
         for b in bl:
             s.fill_blade(cel, b)
-            if s.painterly and s.u > 120: s.paint_blade(cel, b)
+            if s.painterly and s.u > 120 and not _style.toei(): s.paint_blade(cel, b)
             s.ink_blade(cel, b)
 
     def back(s, cel):
