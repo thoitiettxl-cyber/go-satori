@@ -5,7 +5,7 @@ os.environ.setdefault('NUMBA_NUM_THREADS', '2')
 import numpy as np, cv2
 from multiprocessing import Pool
 from db import comp, W, H
-FF = os.path.join(ROOT, '.mm/env/bin/ffmpeg'); S = None
+FF = os.path.join(ROOT, '.mm/env/bin/ffmpeg'); FF = FF if os.path.exists(FF) else 'ffmpeg'; S = None
 
 
 def init(name):

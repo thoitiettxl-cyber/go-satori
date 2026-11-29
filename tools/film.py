@@ -4,7 +4,8 @@ with out/soundtrack.wav into dist/go.mp4 (1920x1080, 24 fps, H.264 high bitrate,
 import sys, os, argparse, subprocess, json, time, glob
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import film as FM
-FF = '.mm/env/bin/ffmpeg'; PY = '.mm/env/bin/python'
+BIN = lambda n, alt: '.mm/env/bin/' + n if os.path.exists('.mm/env/bin/' + n) else alt     # Windows envs have no bin/: fall back
+FF, FP, PY = BIN('ffmpeg', 'ffmpeg'), BIN('ffprobe', 'ffprobe'), BIN('python', sys.executable)
 
 
 def srt():
@@ -16,7 +17,7 @@ def check():
     for s, a, n in FM.SHOTS:
         p = f'out/{s}.mkv'
         if not os.path.exists(p): bad.append((s, 'missing')); continue
-        r = subprocess.run(['.mm/env/bin/ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', p], capture_output=True, text=True).stdout.strip().strip(',')
+        r = subprocess.run([FP, '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', p], capture_output=True, text=True).stdout.strip().strip(',')
         if r != str(n): bad.append((s, r, n))
     return bad
 

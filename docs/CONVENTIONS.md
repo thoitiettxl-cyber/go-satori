@@ -29,7 +29,7 @@ Tags: no tag = checked by reading the cited line or by grep on 2026-11-29. `[S]`
 ## Errors and logging
 
 - Almost no error handling: failures raise and the process exits non-zero. Exceptions to know: `db/h3_head.py:63,89-90` (returns `None`), `tools/events.py:8,14-16` (keeps going on a broken shot file).
-- No `logging` module. Tools `print` one summary line per unit (`tools/render.py:29`, `tools/film.py:31`, `tools/still.py:21`); shots almost never print (3 `print(` in `shots/*.py`). Audio uses `console.log` and mirrors the mix log to `out/mix_report.txt` (`audio/mix.mjs` header line 3).
+- No `logging` module. Tools `print` one summary line per unit (`tools/render.py:29`, `tools/film.py:32`, `tools/still.py:21`); shots almost never print (3 `print(` in `shots/*.py`). Audio uses `console.log` and mirrors the mix log to `out/mix_report.txt` (`audio/mix.mjs` header line 3).
 - Audio data errors `throw new Error(...)` (`audio/sfx_core.mjs:7,14`).
 
 ## Naming

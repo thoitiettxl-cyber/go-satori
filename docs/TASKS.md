@@ -1,13 +1,13 @@
 # Recipes for recurring tasks
 
-`$P` = `.mm/env/bin/python` (set `P=.mm/env/bin/python` once in the shell) (`docs/DEVELOPMENT.md`), run from the repo root with `PYTHONUTF8=1` on Windows. Each recipe lists files in the order to edit and the check that proves it. Tags: `[S]` = derived from code, not exercised end to end; `[?]` = not run.
+`$P` = `.mm/env/bin/python` (set `P=.mm/env/bin/python` once in the shell) (`docs/DEVELOPMENT.md`), run from the repo root (Windows: `P=.mm/env/Scripts/python.exe`). Each recipe lists files in the order to edit and the check that proves it. Tags: `[S]` = derived from code, not exercised end to end; `[?]` = not run.
 
 ## Fix how one shot looks (most common)
 
 1. Find the shot: `film.py:2-9` gives the id and its film frames; local frame = film frame - start.
 2. Edit `shots/<id>.py` (`frame()` dispatches on the local frame). If the drawing comes from a character or engine module, the shot's imports at the top of the file say which (`shots/a1.py:3-14`).
 3. If the shot caches plates (`grep -n "cache/" shots/<id>.py`), bump the version in the key or delete those files. Also check other shots that render this one: `grep -ln "shots.<id>\|from shots.<id>" shots/*.py` (e.g. g3 caches bells rendered from a2 frames 60-66, `shots/g3.py:30-42`; a1 and h4 import from a2).
-4. Check: `$P tools/still.py <id> <f> [...]` before and after; `--strip a:b:2` for motion. Then `$P tools/film.py --only <id>` and confirm the frame count with `ffprobe -count_packets` (`tools/film.py:14-21`).
+4. Check: `$P tools/still.py <id> <f> [...]` before and after; `--strip a:b:2` for motion. Then `$P tools/film.py --only <id>` and confirm the frame count with `ffprobe -count_packets` (`tools/film.py:15-22`).
 
 ## Change a character (look, face, hair, hands)
 
@@ -24,12 +24,12 @@ Not supported by a generic path. Minimum, from code: an entry in `CHAR_BODY` (`d
 1. `film.py:2-9`: change the length and every later start; `film.py:13` must still pass and `N` stays 2800 unless you also change the audio lengths.
 2. `n` in `shots/<id>.py` (e.g. `shots/a1.py:29`), the frame dispatch and keyframe literals in that file, and its `EVENTS`.
 3. Copy the new table into `audio/cues.mjs:8` and move that shot's cues and any `SILENCES` (`audio/cues.mjs:22`). Moving a shot also moves every LATER shot, so absolute film-frame timings must be shifted too: `RISES` and `SYL` (`audio/mix.mjs:20-22`), band cut frames (`audio/band.mjs:22`), voice cut windows `CUT` (`audio/voice.mjs:57`) and the scream at film frame 1660 (`audio/voice.mjs:43`), the laugh and whoop frames and `cut(...)` in `audio/voice_wordless.mjs:28-44`, and the bar-based score in `audio/make_score.mjs`. [S] grep each file for 4-digit frame numbers after the moved shot's start.
-4. If the total length changes: `tools/film.py:37,39` (`stop=48`, `st=117.6`, `-t 118.667`), `tools/srt.py:10` (118.4), `audio/mix.mjs:15` and `audio/voice_wordless.mjs:4` (2848), `db/__init__.py:7`, `audio/make_score.mjs` (bars).
+4. If the total length changes: `tools/film.py:38,40` (`stop=48`, `st=117.6`, `-t 118.667`), `tools/srt.py:10` (118.4), `audio/mix.mjs:15` and `audio/voice_wordless.mjs:4` (2848), `db/__init__.py:7`, `audio/make_score.mjs` (bars).
 5. Bump or delete the shot's caches. Check: `$P -c "import film"` (assert), `$P tools/events.py`, `tools/still.py` on the changed frames, then `tools/film.py --only <id>`.
 
 ## Add a shot [S]
 
-Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (`id`, `n`, `finish`, `EVENTS`, `setup`, `frame`; copy the closest existing shot); a `CUES` entry in `audio/cues.mjs`. Check as above; `tools/film.py` picks it up because it renders every `shots/<id>.py` listed in `film.SHOTS` (`tools/film.py:28`).
+Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (`id`, `n`, `finish`, `EVENTS`, `setup`, `frame`; copy the closest existing shot); a `CUES` entry in `audio/cues.mjs`. Check as above; `tools/film.py` picks it up because it renders every `shots/<id>.py` listed in `film.SHOTS` (`tools/film.py:29`).
 
 ## Sound: add or fix an effect
 
@@ -42,7 +42,7 @@ Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (
 
 1. `audio/make_score.mjs` (tables near the top), then `node audio/make_score.mjs` (prints `problems N`); commit the regenerated `audio/score.json` with it.
 2. `node audio/band.mjs check`; acting for a new line id goes in `audio/voice_style.mjs`.
-3. Re-render: `VOUT=out/stems/ node audio/voice.mjs --jobs 3` (Windows) / `node audio/voice.mjs --jobs 2` (README), `node audio/band.mjs all`, `node --expose-gc audio/mix.mjs`; subtitles come from `tools/srt.py` at assemble time.
+3. Re-render: `node audio/voice.mjs --jobs 2`, `node audio/band.mjs all`, `node --expose-gc audio/mix.mjs`; subtitles come from `tools/srt.py` at assemble time.
 
 ## Add a dependency
 
@@ -51,7 +51,7 @@ Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (
 
 ## Add a tool script
 
-Put it in `tools/` AND add a `!tools/<name>` line to `.gitignore` (`.gitignore:16-25`), or it will not be committed. That is a config change: ask first.
+Put it in `tools/` AND add a `!tools/<name>` line to `.gitignore` (`.gitignore:15-24`), or it will not be committed. That is a config change: ask first.
 
 ## Release / build the film
 

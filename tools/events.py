@@ -4,7 +4,7 @@ import ast, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import film
 def literal(path):
-    try: tree = ast.parse(open(path).read())
+    try: tree = ast.parse(open(path, encoding='utf-8').read())
     except SyntaxError: return 'BROKEN'        # the artist is editing it right now
     for c in tree.body:
         if isinstance(c, ast.ClassDef) and c.name == 'Shot':
@@ -24,8 +24,8 @@ def imported(sid):
         print('  import failed', sid, r.stderr.strip().splitlines()[-1:] )
     except subprocess.TimeoutExpired: print('  import timed out', sid)
     return None
-OUT = os.path.join(ROOT, 'out/events.json'); last = json.load(open(OUT))['events'] if os.path.exists(OUT) else []
-draft = json.load(open(os.path.join(ROOT, 'audio/events_draft.json'))); ev, info = [], {}
+OUT = os.path.join(ROOT, 'out/events.json'); last = json.load(open(OUT, encoding='utf-8'))['events'] if os.path.exists(OUT) else []
+draft = json.load(open(os.path.join(ROOT, 'audio/events_draft.json'), encoding='utf-8')); ev, info = [], {}
 for sid, a, n in film.SHOTS:
     p = os.path.join(ROOT, 'shots', sid + '.py'); E = None
     if os.path.exists(p):
@@ -41,5 +41,5 @@ for sid, a, n in film.SHOTS:
             ev.append(dict(shot=sid, lf=lf, f=a + lf, t=round((a + lf) / 24, 5), kind=kind, source='shot', opts=json.loads(json.dumps(d, default=str))))
     else: ev += [e for e in draft if e['shot'] == sid]
 ev.sort(key=lambda e: e['f']); os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True)
-json.dump(dict(fps=24, frames=film.N, shots=info, events=ev), open(OUT, 'w'), ensure_ascii=False, indent=0)
+json.dump(dict(fps=24, frames=film.N, shots=info, events=ev), open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
 print('shots with picture events:', [k for k, v in info.items() if v['events'] is not None] or 'none', '| draft:', sum(1 for v in info.values() if v['events'] is None), 'shots |', len(ev), 'events')

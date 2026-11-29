@@ -8,7 +8,6 @@ qa/*
 !dist/.gitkeep
 !qa/.gitkeep
 ref/
-docs/
 .slots/
 __pycache__/
 *.pyc

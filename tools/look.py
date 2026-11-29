@@ -21,7 +21,7 @@ if film:
         for f in range(a0, a0 + ln):
             if f % film: continue
             if not os.path.exists(p): ims.append(np.zeros((h, w, 3), np.uint8)); continue
-            raw = subprocess.run(['.mm/env/bin/ffmpeg', '-v', 'error', '-ss', str((f - a0) / 24.), '-i', p, '-frames:v', '1', '-vf', f'scale={w}:{h}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+            raw = subprocess.run(['.mm/env/bin/ffmpeg' if os.path.exists('.mm/env/bin/ffmpeg') else 'ffmpeg', '-v', 'error', '-ss', str((f - a0) / 24.), '-i', p, '-frames:v', '1', '-vf', f'scale={w}:{h}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
             im = np.frombuffer(raw, np.uint8).reshape(h, w, 3).copy() if len(raw) == h * w * 3 else np.zeros((h, w, 3), np.uint8)
             cv2.putText(im, f'{s}:{f-a0}', (6, h - 8), 0, .5, (255, 255, 0), 1); ims.append(im)
 else:

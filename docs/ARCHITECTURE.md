@@ -22,7 +22,7 @@ Line numbers point at the line that holds the code. Many lines are very long one
         tools/film.py --assemble : out/*.mkv + out/soundtrack.wav + dist/go.en.srt -> dist/go.mp4
 ```
 
-Evidence: `tools/render.py:25-28`, `tools/still.py:16-26`, `tools/events.py:27-44`, `tools/film.py:27-40`, `tools/srt.py:12`,
+Evidence: `tools/render.py:25-28`, `tools/still.py:16-26`, `tools/events.py:27-44`, `tools/film.py:28-41`, `tools/srt.py:12`,
 `audio/make_score.mjs:121`, `audio/cues.mjs:96`, `audio/mix.mjs:1-3,27`, `audio/voice.mjs:1`, `audio/band.mjs:2`.
 Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, `qa/` are git-ignored except `.gitkeep` (`.gitignore:2-9`).
 
@@ -34,7 +34,7 @@ Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, 
 
 | Member | Used by | Contract |
 |---|---|---|
-| `id`, `n` | `tools/render.py:23` reads `n` | Written on ONE line as a class attribute, `id = 'a1'; n = 80` (`shots/a1.py:29`, `shots/h5.py:8`), so a text search must allow `;` before `n`. Importing a shot module runs no `setup()`, but cost varies: `import shots.h5` took 4 s; other shots not measured [?], and `tools/events.py:21` allows 240 s per import. `n` must equal `film.LEN[id]`; `tools/film.py:14-21` checks the frame count of `out/<id>.mkv` only at assemble time. Example `shots/a1.py:29`. |
+| `id`, `n` | `tools/render.py:23` reads `n` | Written on ONE line as a class attribute, `id = 'a1'; n = 80` (`shots/a1.py:29`, `shots/h5.py:8`), so a text search must allow `;` before `n`. Importing a shot module runs no `setup()`, but cost varies: `import shots.h5` took 4 s; other shots not measured [?], and `tools/events.py:21` allows 240 s per import. `n` must equal `film.LEN[id]`; `tools/film.py:15-22` checks the frame count of `out/<id>.mkv` only at assemble time. Example `shots/a1.py:29`. |
 | `setup(self)` | `tools/render.py:13,23`, `tools/still.py:15`, `tools/look.py:32` | builds or loads plates from `cache/`. It runs once in the parent and once in every Pool worker (`tools/render.py:11-13,23,27`). |
 | `frame(self, f)` | `tools/render.py:17`, `tools/still.py:18` | `f` is the LOCAL frame `0..n-1`. Returns float RGB `(1080, 1920, 3)` (`tools/still.py:19` asserts the shape). |
 | `finish` (optional dict) | `tools/render.py:17`, `tools/still.py:20` | kwargs for `db.comp.finish` (live definition `db/comp.py:206`). |
@@ -74,7 +74,7 @@ Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, 
 - Band: `audio/band.mjs` renders the arrangement in `audio/band_arr.mjs` with the instruments `audio/inst_*.mjs`; `all` runs one child process per stem with `--max-old-space-size=2500` (`audio/band.mjs:182`). Drum one-shots are cached in `cache/band/` with key version `VER = 'g2'` (`audio/inst_drums.mjs:3`).
 - Effects: the library `audio/sfx_lib.mjs` (`def()` registry in `audio/sfx_core.mjs:7`, effects in `audio/sfx_1.mjs`..`sfx_6.mjs`) and the cue sheet `audio/cues.mjs` (`[local frame, effect, options]` per shot, `SILENCES` at `audio/cues.mjs:22`).
 - Mix: `audio/mix.mjs` reads `out/events.json` if it exists (`audio/mix.mjs:27`), snaps cues to picture events (`audio/event_map.mjs`), mixes all stems and writes `out/soundtrack.wav` plus `out/mix_report.txt`.
-- Lengths differ on purpose [S]: the picture is 2800 frames, the mix buffers 2848 frames (`audio/mix.mjs:15`, `audio/voice_wordless.mjs:4`) and the assemble step pads 48 cloned frames and cuts at 118.667 s (`tools/film.py:37,39`). Basis: 2848 = 2800 + 48.
+- Lengths differ on purpose [S]: the picture is 2800 frames, the mix buffers 2848 frames (`audio/mix.mjs:15`, `audio/voice_wordless.mjs:4`) and the assemble step pads 48 cloned frames and cuts at 118.667 s (`tools/film.py:38,40`). Basis: 2848 = 2800 + 48.
 
 ## 6. External interfaces
 
@@ -83,7 +83,7 @@ Syntax is read from each script's header or argument parser. Which forms were ac
 | Interface | Form | Evidence |
 |---|---|---|
 | `python tools/render.py <id> [--range a:b] [--jobs N] [--out path]` | CLI | `tools/render.py:21` |
-| `python tools/film.py [--jobs N] [--only a,b] [--assemble] [--crf N] [--out path]`, env `FORCE` | CLI | `tools/film.py:25,34` |
+| `python tools/film.py [--jobs N] [--only a,b] [--assemble] [--crf N] [--out path]`, env `FORCE` | CLI | `tools/film.py:26,35` |
 | `python tools/still.py <id> f [f..] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale s] [--out DIR] [--cols n]` | CLI | `tools/still.py:9-11` |
 | `python tools/events.py` | CLI, writes `out/events.json` `{fps, frames, shots, events:[{shot, lf, f, t, kind, source, opts}]}` | `tools/events.py:41,44` |
 | `python tools/look.py out.jpg id:f ... [--w] [--cols]` / `--film N` | contact sheet | `tools/look.py:1-2` |
@@ -93,4 +93,4 @@ Syntax is read from each script's header or argument parser. Which forms were ac
 | `node audio/voice.mjs [--jobs N] [--only lead,double,harm,kids,choir,whisper,scream]`, env `VOUT`, `VL` | CLI | `audio/voice.mjs:1,44,86,88` |
 | `node --expose-gc audio/mix.mjs [--solo sfx\|band\|vox] [--nosfx] [--out f] [--raw] [--sfx dB] [--unsafe] [--wide ...]` | CLI | `audio/mix.mjs:1` |
 | `node audio/sfx_lib.mjs list \| demo [a,b] \| one NAME out.wav '{json}'` | effect audition | `audio/sfx_lib.mjs:1-4` |
-| Output `dist/go.mp4` | 1920x1080, 24 fps, H.264 high, AAC 320k, soft English subtitle | `tools/film.py:3,36-39` |
+| Output `dist/go.mp4` | 1920x1080, 24 fps, H.264 high, AAC 320k, soft English subtitle | `tools/film.py:3,37-40` |
