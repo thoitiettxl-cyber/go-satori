@@ -18,6 +18,8 @@ macOS / Linux, as the README says (`README.md` Build) [?] not run here (no micro
 micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo scipy pillow numba ffmpeg pysoundfile
 ```
 
+uv project (any OS, used by `.agents/skills/`): `uv sync` creates `.venv` from `pyproject.toml` / `uv.lock` (the same packages), then run every tool as `uv run python tools/<tool>.py ...`. Exit 0, about 10 s on a warm cache. ffmpeg and ffprobe come from `PATH`.
+
 Windows, used for the runs in these docs (writes only inside the git-ignored `.mm/`; ffmpeg and ffprobe must be on `PATH`):
 
 ```bash

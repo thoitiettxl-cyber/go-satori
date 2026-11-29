@@ -39,13 +39,17 @@ def defects(fr, cuts=(), allow=()):
         if f in cuts or f + 1 in cuts or any(abs(f - a) <= 1 for a in allow): continue
         back = np.abs(g[f + 1] - g[f - 1]).mean()
         if d[f] > 14 and d[f + 1] > 14 and back < .35 * min(d[f], d[f + 1]): out.append(('one-frame flash', f))
+    cover = {a + k for a in allow for k in (-1, 0, 1)}                         # declared frames (a hold declares its range with to=)
+    def frozen(f0, f1):                                                       # still frames f0..f1-1: flag when 14+ of them are undeclared
+        bad = sum(1 for q in range(f0, f1) if q not in cover)
+        if bad >= 14: out.append(('frozen run %d (%d undeclared)' % (f1 - f0, bad), f1))
     run = 0
     for f in range(1, len(g)):
         if d[f] < .35: run += 1
         else:
-            if run >= 14 and not any(f - run - 1 <= a <= f for a in allow): out.append(('frozen run %d' % run, f))
+            if run: frozen(f - run, f)
             run = 0
-    if run >= 14: out.append(('frozen run %d' % run, len(g)))
+    if run: frozen(len(g) - run, len(g))                                      # a freeze that reaches the cut follows the same rule
     m = g.mean((1, 2))
     for f in np.where((m < 4) | (m > 246))[0]:
         if not any(abs(int(f) - a) <= 1 for a in allow): out.append(('near black' if m[f] < 4 else 'near white', int(f)))
@@ -53,6 +57,7 @@ def defects(fr, cuts=(), allow=()):
 
 
 def sheet(rows, path, label=True):
+    if not rows: return False                                                 # nothing rendered yet: the 'complete' gate reports it
     ims = []
     for name, fr in rows:
         idx = [int(len(fr) * q / 100) for q in (8, 28, 50, 72, 94)]; r = [fr[min(i, len(fr) - 1)].copy() for i in idx]

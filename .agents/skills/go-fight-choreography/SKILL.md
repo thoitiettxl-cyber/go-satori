@@ -5,7 +5,7 @@ description: Stage fights in go-satori with the original's timing grammar - blow
 
 # Fight choreography
 
-Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 frames, two fighters on a tiled ring, block → whiff → uppercut with impact frame → throw → landing → auras. Copy it to `shots/<id>.py`, set `id`, and change only its CHOREOGRAPHY block (key lists, HITS, SHAKE, expressions) and its `frame()` contacts. Every number in it carries the `path:line` of the original shot it comes from. Measured on this machine: setup 1.7 s, 15-25 s per still, `tools/render.py t1 --jobs 8` = 317 s for 80 frames, `qa.py film` PASS (see go-render-and-qa).
+Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 frames, two fighters on a tiled ring, block → whiff → uppercut with impact frame → throw → landing → auras. Copy it to `shots/<id>.py`, set `id`, and change its CHOREOGRAPHY block: the key lists, `SHAKE`, the expressions, and the **`BLOWS` table**. That one table drives the contact IK, smear, pressure ring, starburst, hit-stop and impact frame of every blow, so a retimed blow moves all of them together. `setup()` asserts that each blow has an `EVENTS` row on the same frame, which keeps the sound from going stale. Every number in it carries the `path:line` of the original shot it comes from. Measured on this machine: setup 1.7 s, 15-25 s per still, `tools/render.py t1 --jobs 8` = 317 s for 80 frames, `qa.py film` PASS (see go-render-and-qa).
 
 ## 1. The grammar (all from the original's fight shots)
 | beat | rule | source |
@@ -65,6 +65,8 @@ uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot>
 Good means: the fist or foot visibly touches the target on the contact frame (no gap; `hit()` was applied to that `g`); the reaction pose follows within 3 frames; the smear appears only before the contact; one impact frame per decisive blow; and every blow has an EVENTS row on the same frame.
 
 ## Traps
+- The victim must keep its pre-hit pose **on** the contact frame and react from the next frame on. A reaction pose (`hit_up`) on the contact frame leans the target out of reach, and before the fix in the template the uppercut stopped 0.43 m short.
+- Effects at a contact need the **solved** fist. `F.spot('fistR', f)` re-evaluates the state without the IK and lands 0.7-1.0 m off. Use the template's memoised `contact_point(h)`.
 - Two fighters that `look` at each other through `B.spot(...)` / `A.spot(...)` recurse forever: each `state()` evaluates the other's. One of them must look at a point computed from key tracks (see the comment in the template's `setup`).
 - The place must be painted with the current frame's camera on every frame while the camera moves. If the plate is held on twos and the camera is not, the feet slide by one frame of camera motion. Hold the camera too, or re-paint. An earlier version of the template had this bug.
 - A contact set in `setup()` or in the `anim` lambda is lost. Apply it in `frame()` after `.at()` (`db/hero3.py:75`).

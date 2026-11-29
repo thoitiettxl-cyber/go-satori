@@ -10,7 +10,7 @@ In the original every fighter is a `db.hero3.Fig`: a posed 3-D body inked as a c
 2. **A new name with no head lane.** The figure gets the built-in head, which is bald for unknown names (`db/h3_head.py:72-91`, `own()` :182). No error at all.
 3. **Figure too small.** Below `lane_min = 15` px per head unit (`db/hero3.py:49`), about 200 px of figure height, the lane is skipped by design and the built-in head is used.
 
-`.agents/skills/go-render-and-qa/scripts/qa.py probe <shot>` fails on all three. Run it on every shot that has a fighter.
+`.agents/skills/go-render-and-qa/scripts/qa.py probe <shot>` **fails** on 1 and 2. Case 3 is by design (a distant figure gets the small head), so the probe does not fail it. It reports `head_s` (px per head unit) for every fighter, and the film gate requires at least one shot with `head_s` ≥ 60, where the lane face is guaranteed. Read `head_s` < 15 on a figure that should show a face as a framing error. Run the probe on every shot that has a fighter.
 
 ## 1. Cast from what exists (cheapest, most on-model)
 `Fig(char, variant='clean', spec=None, seed=0, scale=1.0, body=None)` (`db/hero3.py:45`). Verified tables (`uv run python -c "from db import h3_pose, h3_body; ..."`, exit 0):
@@ -53,7 +53,7 @@ K = Fig('krillin', seed=13); L = K.draw(cam, f, head_fn=krillin_head, expr=dict(
 - A truly new face: copy the FRIENDS pattern (`chars/friends.py:104-149`: a design dict, an expression dict, `FHead.of` + `Face(...)`, then `base() features() contour()`). That is about 100 lines per character. Budget a probe sheet at three sizes.
 
 ## 4. Reference first (allowed by the owner), then draw in code
-For the general skill of looking at a reference image and redrawing it well in code (faces, hair, folds), see `.agents/skills/go-draw-from-reference/SKILL.md`. It is coming in PR #2 and is not merged yet. This section covers only the model-sheet step for a fighter.
+For the general skill of looking at a reference image and redrawing it well in code (faces, hair, folds, a new creature or prop), use `.agents/skills/go-draw-from-reference/SKILL.md` (merged in PR #2). This section covers only the model-sheet step for a hero3 fighter.
 If you do not know how a character or outfit should look, generate a model sheet and match it **in code**. Never paste or trace the bitmap into frames.
 ```bash
 uv run --no-project python C:/Users/Administrator/.agents/skills/image-gen/gen-image.py "Character model sheet, 1990s Dragon Ball Z TV anime cel style: <who>, <hair>, <outfit with colours>. Turnaround front, three-quarter, side, back, full body, fighting stance, flat colours with one shadow tone, clean black ink outlines, plain light grey background, colour swatches row at the bottom." --out <abs>/films/<name>/refs/<char>_sheet.png

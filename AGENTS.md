@@ -15,6 +15,8 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 |---|---|---|
 | Env (macOS/Linux, README) | `micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo scipy pillow numba ffmpeg pysoundfile` | [?] no micromamba on test host |
 | Env (Windows) | `uv venv --python 3.12 .mm/env` + `uv pip install` (exact lines: `docs/DEVELOPMENT.md`); ffmpeg/ffprobe from `PATH` | yes, exit 0 |
+| Env (uv project, any OS) | `uv sync`, then `uv run python tools/...` (`pyproject.toml`, `uv.lock`; ffmpeg/ffprobe from `PATH`) | yes, exit 0 |
+| New film: sound, assemble, QA | `node --expose-gc .agents/skills/go-sound-and-music/scripts/mix_short.mjs --cues films/<name>/cues.mjs`, `uv run python .agents/skills/go-render-and-qa/scripts/assemble.py`, `... qa.py probe <id>` / `qa.py film --mp4 dist/<name>.mp4` (see `.agents/skills/`) | yes, exit 0 |
 | One still (fastest real render) | `$P tools/still.py g3 60` -> `qa/g3/f0060.jpg` | yes, 242 s cold / 11 s cached |
 | One shot | `$P tools/film.py --only h5 --jobs 4` (or `$P tools/render.py h5 --jobs 4`) -> `out/h5.mkv` | yes, 151 s (film.py route) |
 | All shots | `$P tools/film.py --jobs 4` | [?] not run (too long) |
@@ -80,7 +82,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Traps, Windows issues, stale caches, why edited films degrade | `docs/GOTCHAS.md` |
 | Step-by-step recipes (fix a shot, new character, re-time, sound, deps) | `docs/TASKS.md` |
 | Terms (shot id, local frame, plate, lane, cue, stem) | `docs/DOMAIN.md` |
-| Skills for brief -> shots, characters, camera, fights, sound, render + QA | `.agents/skills/<name>/SKILL.md` [?] added by a separate PR, not present yet |
+| Skills for brief -> shots, characters, camera, fights, sound, render + QA | `.agents/skills/README.md`, then `.agents/skills/<name>/SKILL.md` |
 | Draw a new character / creature / prop from a reference image so it looks good | `.agents/skills/go-draw-from-reference/SKILL.md`, results `look/ref2d/README.md` |
 | How these docs were verified | `docs/HARNESS-REPORT.md` |
 | Build order as the author wrote it | `README.md` |

@@ -26,12 +26,20 @@ DUST = 'dawn'                                                  # phys palettes: 
 C0 = np.array([0., -22.])                                      # the flat of the heroes' table (db/land.py:324)
 
 # ================================================================== CHOREOGRAPHY (story lives here)
-HITS = {10: 'block', 20: 'whiff', 30: 'uppercut'}               # frame -> what happens.  Keep them on beats (multiples of 10)
+# ONE table drives every blow: contact IK, smear, pressure ring + starburst, hit-stop, impact frame.  Retime a blow here (and its EVENTS row:
+# setup() asserts that every blow has an EVENTS row on the same frame, so a stale sound cannot slip through).  Keep blows on beats (multiples of 10).
+# frame: (attacker, hand, target, target spot or None for a miss, push, body, smear (who, limb), ring (axis, size, kind) or None, hit-stop frames, impact n or None)
+BLOWS = {10: ('A', 'R', 'B', 'forearmL', .01, .5, ('A', 'armR'), ('x', .8, 'base'), 0, None),
+         20: ('B', 'R', 'A', None, 0., 0., ('B', 'legR'), None, 0, None),
+         30: ('A', 'R', 'B', 'chin', .03, .8, ('A', 'armR'), ('up', 1.3, 'gold'), 2, 3)}
+HITS = BLOWS                                                     # (old name)
 AK = [(0, 'guard', 'io'), (6, 'guard', 'in'), (8, 'lunge', 'out'), (9, 'punch_wind', 'in'), (10, 'punch_hit', 'hold'), (13, 'punch_follow', 'io'),
       (17, 'guard', 'io'), (19, 'duck', 'in'), (21, 'duck', 'hold'), (24, 'crouch', 'io'), (27, 'punch_wind', 'in'), (30, 'uppercut', 'hold'),
       (33, 'uppercut', 'out'), (40, 'guard', 'io'), (70, 'power', 'io'), (79, 'power', 'hold')]
+# the victim keeps its pre-hit pose ON the contact frame and reacts from the next one: a reaction pose on the contact frame leans the target
+# out of reach (hit() moves the attacker at most .16 H, db/h3_pose.py:170-181) and the fist stops short
 BK = [(0, 'stance_vegeta', 'io'), (8, 'guard', 'in'), (10, 'block_high', 'hold'), (13, 'block_high', 'io'), (16, 'kick_wind', 'in'), (20, 'kick', 'hold'),
-      (23, 'kick', 'io'), (26, 'guard', 'io'), (30, 'hit_up', 'hold'), (33, 'hit_up', 'out'), (38, 'thrown', 'io'), (45, 'tumble', 'in'), (46, 'land', 'hold'),
+      (23, 'kick', 'io'), (26, 'guard', 'io'), (30, 'guard', 'hold'), (31, 'hit_up', 'hold'), (33, 'hit_up', 'out'), (38, 'thrown', 'io'), (45, 'tumble', 'in'), (46, 'land', 'hold'),
       (52, 'land', 'io'), (60, 'stagger', 'io'), (66, 'guard', 'io'), (70, 'power', 'io'), (79, 'power', 'hold')]
 AX = [(0, -1.45, 'io'), (6, -1.45, 'in'), (9, -.62, 'out'), (16, -.62, 'io'), (19, -.66, 'out'), (21, -.88, 'io'), (26, -.55, 'io'), (30, -.50, 'hold'), (40, -.70, 'io'), (79, -.80, 'io')]
 BX = [(0, .95, 'io'), (10, .62, 'hold'), (13, .70, 'io'), (26, .62, 'io'), (30, .55, 'hold'), (33, .70, 'out'), (46, 3.10, 'hold'), (52, 3.0, 'io'), (79, 2.7, 'io')]
@@ -56,7 +64,28 @@ class Shot:
         # For the second fighter look at a point computed from A's key tracks instead (x=track(f, AX), z=ring top + 1.6).
         A.anim(lambda f: dict(pose=idle(seq(f, AK), f, .6), x=float(track(f, AX)), y=C0[1], z=self.z0, heading=R_, look=self.B.spot('face', f) if f > 2 else None))
         B.anim(lambda f: dict(pose=idle(self.loose(seq(f, BK), f), f, .6, seed=1), x=float(track(f, BX)), y=C0[1] + .05, z=self.z0 + float(track(f, BZ)), heading=L_))
-        self._p = {}
+        self._p = {}; self._cp = {}
+        ev = {int(e[0]) for e in self.EVENTS}
+        for h in BLOWS: assert h in ev, f'blow on frame {h} has no EVENTS row on the same frame: retime EVENTS with BLOWS'
+
+    def fig(self, k): return self.A if k == 'A' else self.B
+
+    def drawing(self, f):
+        """the drawing frame: ones within 2 frames of a blow, the hit-stop holds the contact drawing, twos elsewhere (d2.py:79, g1.py:127)"""
+        for h, b in BLOWS.items():
+            if h <= f <= h + b[8]: return h
+        return f if any(h - 2 <= f <= h + 2 for h in BLOWS) or 44 <= f <= 48 else on(f, 2)
+
+    def contact(self, g):
+        """apply the contact IK of the blow drawn at g (call AFTER A.at(g); B.at(g): reach resets every frame, db/hero3.py:75)"""
+        for h, (a, hand, t, spot, push, body, *_r) in BLOWS.items():
+            if spot and h <= g <= h + 2: hit(self.fig(a), hand, self.fig(t), spot, part='fist', push=push, body=body)
+
+    def contact_point(self, h):
+        """world position of the solved fist at blow h, memoised.  F.spot(name, f) would re-evaluate the state WITHOUT the IK (0.7-1.0 m off)"""
+        if h not in self._cp:
+            self.A.at(h); self.B.at(h); self.contact(h); a, hand = BLOWS[h][0], BLOWS[h][1]; self._cp[h] = self.fig(a).skel().spot('fist' + hand).copy()
+        return self._cp[h]
 
     def loose(self, p, f):
         """follow-through after the blow: hands and head keep moving and settle (shots/g1.py:57-62, a = exp(-k/6.5))"""
@@ -89,13 +118,9 @@ class Shot:
 
     def frame(self, f):
         cam = self.camera(f); img = self.back(f, cam)
-        near = [h for h in HITS if h - 2 <= f <= h + 2]
-        g = f if near or 44 <= f <= 48 else on(f, 2)                                       # ones around contacts, twos elsewhere (d2.py:79)
-        if 30 <= f <= 32: g = 30                                                           # hit-stop: the contact drawing holds 3 frames (g1.py:127)
-        A, B = self.A, self.B; A.at(g); B.at(g)
-        # contacts: AFTER .at(), every frame (reach resets each frame, db/hero3.py:75)
-        if 10 <= g <= 12: hit(A, 'R', B, 'forearmL', part='fist', push=.01, body=.5)
-        if g == 30: hit(A, 'R', B, 'chin', part='fist', push=.03, body=.8)
+        for h in BLOWS:                                                                    # solve contact points first (they pose the figures)
+            if 0 <= f - h < 6: self.contact_point(h)
+        g = self.drawing(f); A, B = self.A, self.B; A.at(g); B.at(g); self.contact(g)
         warm = dict(base='dawn', mul='#f4d8cc', shmul='#7c5a80', litmul='#fff0e4')         # figure light matched to the place (g7.py:14 DAWN for look 'first')
         kw = dict(light=(.65, .6, .35), pal=warm, rim=[dict(dir=(.75, .60, -.25), col='#ffe6e0', thr=.46, amt=.8)], key=.10)
         for F, xk, hz in ((A, AX, 0.), (B, BX, float(track(g, BZ)))):                    # contact shadows (fade with height)
@@ -103,7 +128,8 @@ class Shot:
         L = compose([(B, dict(kw, expr=dict(expr=EXPR_B(f)))), (A, dict(kw, expr=dict(expr=EXPR_A(f))))], cam, g)
         # smear UNDER the figures, only on h-1 and h (d2.py:214)
         under = np.zeros_like(L)
-        for h, (F, limb) in {10: (A, 'armR'), 20: (B, 'legR'), 30: (A, 'armR')}.items():
+        for h, b in BLOWS.items():
+            F, limb = self.fig(b[6][0]), b[6][1]
             if f in (h - 1, h): q = F.smear(cam, f - 1.4, f, limb, pal=warm, seed=h + f); under = under * (1 - q[..., 3:4]) + q
         if 33 <= f <= 40: T = tails(B.last(), (260, -40), n=50, seed=f); under = under * (1 - T[..., 3:4]) + T
         if f >= 70:                                                                        # auras: under the figure, wisps over (g1.py:151)
@@ -111,16 +137,18 @@ class Shot:
                 Au = ki.aura(F.last(), f, kind, .25 + .5 * S((f - 70) / 6.), seed=sd, height=.40, face=face(F)); img = Au.under(img) if Au.back is not None else img
         img = comp.over(img, under); img = comp.over(img, L)
         img = self.fx(img, cam, f, L)
-        if f == 30: img = ki.impact(img, 3, float(A.info['fists']['R'][0]), float(A.info['fists']['R'][1]), subject=L, accent='#ffb01e')    # 1 frame (g1.py:155)
-        if f == 31: img = img * .45 + rgb('#fff4e6') * .55; img = comp.over(img, L * .9)                                                 # flash frame (d2.py:234)
+        for h, b in BLOWS.items():
+            if b[9] is not None and f == h: q = self.fig(b[0]).info['fists'][b[1]]; img = ki.impact(img, b[9], float(q[0]), float(q[1]), subject=L, accent='#ffb01e')   # 1 frame (g1.py:155)
+        if any(b[9] is not None and f == h + 1 for h, b in BLOWS.items()): img = img * .45 + rgb('#fff4e6') * .55; img = comp.over(img, L * .9)                                                 # flash frame (d2.py:234)
         return np.clip(img, 0, 4).astype(f32)
 
     def fx(self, img, cam, f, L):
         # pressure rings at contacts: 5-7 frames, rad = s*(.14 + 1.8*(1-(1-k/5)^2))  (d2.py:283-299)
-        for t0, F, part, ax, s, kind in ((10, self.A, 'R', X_, .8, 'base'), (30, self.A, 'R', UP * .7 + X_ * .3, 1.3, 'gold')):
-            k = f - t0
+        for t0, b in BLOWS.items():
+            if b[7] is None: continue
+            k = f - t0; ax = X_ if b[7][0] == 'x' else UP * .7 + X_ * .3; s, kind = b[7][1], b[7][2]
             if 0 <= k < 6:
-                p = F.spot('fist' + part, t0); rad = s * (.14 + 1.8 * (1 - (1 - k / 5.) ** 2)); r = ki.ring3(cam, p, ax / np.linalg.norm(ax), rad, s * .08 * (1 - k / 6.) ** 1.2 + .01, kind, seed=t0, depth=.05)
+                p = self.contact_point(t0); rad = s * (.14 + 1.8 * (1 - (1 - k / 5.) ** 2)); r = ki.ring3(cam, p, ax / np.linalg.norm(ax), rad, s * .08 * (1 - k / 6.) ** 1.2 + .01, kind, seed=t0, depth=.05)
                 if r is not None: img = ki.put(img, r)
                 if k < 2:                                                                  # white starburst on the contact, 2 frames (d2.py:292)
                     q = cam.project(p[None])[0][0]; c = Cel(); a = np.linspace(0, 2 * math.pi, 23)[:-1]; rr = np.where(np.arange(22) % 2, 26, np.random.default_rng(t0).uniform(90, 240, 22)) * (s if k == 0 else .5 * s)
