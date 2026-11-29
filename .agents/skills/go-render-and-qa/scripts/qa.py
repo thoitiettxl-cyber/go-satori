@@ -33,7 +33,9 @@ def metrics(fr):
                 motion=float(np.median(d)), held=float((d < .35).mean()), dark=float((g < 24).mean()), bright=float((g > 235).mean()))
 
 
-def defects(fr, cuts=(), allow=()):
+def defects(fr, cuts=(), allow=(), dark=None, light=None):
+    """allow: declared frames for freezes and flashes; dark / light: frames where a near-black / near-white picture is declared (default: allow)"""
+    dark = allow if dark is None else dark; light = allow if light is None else light
     g = fr.mean(-1).astype(np.float32); d = np.r_[0, np.abs(np.diff(g, axis=0)).mean((1, 2))]; out = []
     for f in range(2, len(g) - 2):                                            # same rules as tools/pops.py
         if f in cuts or f + 1 in cuts or any(abs(f - a) <= 1 for a in allow): continue
@@ -52,7 +54,7 @@ def defects(fr, cuts=(), allow=()):
     if run: frozen(len(g) - run - 1, len(g))                                      # a freeze that reaches the cut follows the same rule
     m = g.mean((1, 2))
     for f in np.where((m < 4) | (m > 246))[0]:
-        if not any(abs(int(f) - a) <= 1 for a in allow): out.append(('near black' if m[f] < 4 else 'near white', int(f)))
+        if not any(abs(int(f) - a) <= 1 for a in (dark if m[f] < 4 else light)): out.append(('near black' if m[f] < 4 else 'near white', int(f)))
     return out
 
 
@@ -165,7 +167,9 @@ def film_qa(a):
         fr = frames_of(p); m = metrics(fr); m['frames'] = len(fr); m['want'] = n; rep['shots'][s] = m; rows.append((s, fr))
         allow = [int(e['lf']) for e in ev if e['shot'] == s and re.search(r'impact|hit|flash|white|black|hold|silence|still|freeze|cut', e['kind'] + ' ' + str(e['opts'].get('note', '')))]
         allow += sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and 'to' in e['opts'] and re.search(r'hold|silence|still|freeze|white|black|stop|flash|impact', e['kind'])], [])   # only picture holds, not sound beds (rain to=...)
-        rep['defects'] += [(s,) + d for d in defects(fr, allow=allow)]
+        rng_ = lambda rx: sum([list(range(int(e['lf']), int(e['opts'].get('to', e['lf'])) + 1)) for e in ev if e['shot'] == s and re.search(rx, e['kind'])], [])
+        dark = rng_(r'impact|black|fade|cut'); light = rng_(r'impact|white|flash')      # a white flash does not excuse a black frame, and vice versa
+        rep['defects'] += [(s,) + d for d in defects(fr, allow=allow, dark=dark, light=light)]
         if len(fr) != n: rep['defects'].append((s, f'{len(fr)} frames, film.py says {n}'))
     sheet(rows, f'{out}/contact_sheet.jpg')
     G = rep['gates']; G['complete'] = all(m['frames'] == m['want'] for m in rep['shots'].values()) and len(rep['shots']) == len(FM.SHOTS)
