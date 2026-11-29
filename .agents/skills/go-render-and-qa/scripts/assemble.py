@@ -1,9 +1,9 @@
-"""uv run python skills/go-render-and-qa/scripts/assemble.py [--out dist/film.mp4] [--crf 16] [--wav out/soundtrack.wav] [--tail 1.0]
+"""uv run python .agents/skills/go-render-and-qa/scripts/assemble.py [--out dist/film.mp4] [--crf 16] [--wav out/soundtrack.wav] [--tail 1.0]
 Joins out/<id>.mkv of every shot in film.SHOTS (+ the soundtrack) into one mp4 whose length follows film.N.
 Why not tools/film.py --assemble: it is cut for the original only (-t 118.667, fade at 117.6 s, tpad 48, subtitles from
 audio/score.json that crash without lyric lines: tools/film.py:36-39, tools/srt.py:10).  Same encoder settings otherwise."""
 import sys, os, argparse, subprocess
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import film as FM
 from tools.bins import FF, FP
 

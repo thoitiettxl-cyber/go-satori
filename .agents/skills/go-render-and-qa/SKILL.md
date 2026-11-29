@@ -10,12 +10,12 @@ description: Render, assemble and prove the quality of a go-satori film - exact 
 |---|---|---|
 | env | `uv sync` | about 10 s (numpy, opencv-python-headless, pycairo, scipy, pillow, numba, soundfile) |
 | stills | `uv run python tools/still.py <id> 0 10 20 30 --sheet --out qa/<id>` | setup 1.7-38 s (numba/plates cold), 15-25 s per frame, 85 s for the very first frame of a session |
-| probe | `uv run python skills/go-render-and-qa/scripts/qa.py probe <id> [frames]` | same cost as stills; writes `qa/probe_<id>/probe_sheet.jpg`, `probe.json` |
+| probe | `uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <id> [frames]` | same cost as stills; writes `qa/probe_<id>/probe_sheet.jpg`, `probe.json` |
 | one shot | `uv run python tools/render.py <id> --jobs 8` → `out/<id>.mkv` | 80 frames: d2 443 s, g1 347 s, g4 367 s, g7 442 s, duel template 317 s |
 | events | `uv run python tools/events.py` → `out/events.json` | 1-35 s |
-| sound | `node --expose-gc skills/go-sound-and-music/scripts/mix_short.mjs --cues films/<name>/cues.mjs` | 27 s for 4 s of film (first run fills `cache/band`) |
-| assemble | `uv run python skills/go-render-and-qa/scripts/assemble.py --out dist/<name>.mp4` | seconds; length follows `film.N` (+1 s tail) |
-| film QA | `uv run python skills/go-render-and-qa/scripts/qa.py film --mp4 dist/<name>.mp4 --out qa/film` | about 20 s per 80-frame shot |
+| sound | `node --expose-gc .agents/skills/go-sound-and-music/scripts/mix_short.mjs --cues films/<name>/cues.mjs` | 27 s for 4 s of film (first run fills `cache/band`) |
+| assemble | `uv run python .agents/skills/go-render-and-qa/scripts/assemble.py --out dist/<name>.mp4` | seconds; length follows `film.N` (+1 s tail) |
+| film QA | `uv run python .agents/skills/go-render-and-qa/scripts/qa.py film --mp4 dist/<name>.mp4 --out qa/film` | about 20 s per 80-frame shot |
 - Render shot by shot, in the background, logging: `nohup bash -c 'for s in k1 k2; do uv run python tools/render.py $s --jobs 8; done' > render.log 2>&1 &`. Poll the log. Do not use `tools/film.py` to render: it re-renders every shot each time (`tools/film.py:27-31`).
 - Its `--assemble` is cut for the original (118.667 s, srt from the original score: `tools/film.py:36-39`).
 - `tools/rough.sh` and `tools/sheet.sh` are zsh scripts with `.mm` paths. They do not run under Git Bash. `qa.py film` writes the contact sheet instead.
@@ -26,7 +26,7 @@ description: Render, assemble and prove the quality of a go-satori film - exact 
 - `tools/render.py` calls `setup()` once in the parent and once in each worker (`tools/render.py:13,23`). Build caches in `setup()` so that the parent writes them before the workers start.
 
 ## 3. Pass rule (set before measuring, applied to every new film)
-The reference band `skills/go-render-and-qa/reference/original_fight.json` was measured on the original's own renders of its fight/action shots d2, g1, g4, g7 (`qa.py ref d2 g1 g4 g7`), at band = [min × 0.75, max × 1.25]:
+The reference band `.agents/skills/go-render-and-qa/reference/original_fight.json` was measured on the original's own renders of its fight/action shots d2, g1, g4, g7 (`qa.py ref d2 g1 g4 g7`), at band = [min × 0.75, max × 1.25]:
 | metric (320×180) | meaning | band |
 |---|---|---|
 | contrast (luma std) | tonal range | 23.2 - 61.8 |
@@ -45,7 +45,7 @@ The gates were tested against known-good and known-bad cases. Known-good: the du
 The gates are necessary, not sufficient: the band says "looks like the original's fight shots", not "is a good film". Always finish with the human check below.
 
 ## 4. Human check (contact sheets)
-- `qa/film/contact_sheet.jpg` shows 5 frames per shot (8/28/50/72/94 %). Put it next to the original's sheet: `uv run python skills/go-render-and-qa/scripts/qa.py ref d2 g1 g4 g7 --save /tmp/x.json --sheet qa/original_sheet.jpg` (it needs those `out/*.mkv`; render them once).
+- `qa/film/contact_sheet.jpg` shows 5 frames per shot (8/28/50/72/94 %). Put it next to the original's sheet: `uv run python .agents/skills/go-render-and-qa/scripts/qa.py ref d2 g1 g4 g7 --save /tmp/x.json --sheet qa/original_sheet.jpg` (it needs those `out/*.mkv`; render them once).
 - Per blow: `uv run python tools/still.py <id> <h-2> <h-1> <h> <h+1> <h+3> --sheet --out qa/<id>_hit`.
 - Look for: faces on model at close range, feet on the ground (contact shadow, no sliding), the fist touching on the contact frame, effects anchored to the world, a readable silhouette at the hit, and one quiet beat before the biggest blow.
 

@@ -5,7 +5,7 @@ description: Stage fights in go-satori with the original's timing grammar - blow
 
 # Fight choreography
 
-Start from `skills/go-fight-choreography/templates/duel_shot.py`: 80 frames, two fighters on a tiled ring, block → whiff → uppercut with impact frame → throw → landing → auras. Copy it to `shots/<id>.py`, set `id`, and change only its CHOREOGRAPHY block (key lists, HITS, SHAKE, expressions) and its `frame()` contacts. Every number in it carries the `path:line` of the original shot it comes from. Measured on this machine: setup 1.7 s, 15-25 s per still, `tools/render.py t1 --jobs 8` = 317 s for 80 frames, `qa.py film` PASS (see go-render-and-qa).
+Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 frames, two fighters on a tiled ring, block → whiff → uppercut with impact frame → throw → landing → auras. Copy it to `shots/<id>.py`, set `id`, and change only its CHOREOGRAPHY block (key lists, HITS, SHAKE, expressions) and its `frame()` contacts. Every number in it carries the `path:line` of the original shot it comes from. Measured on this machine: setup 1.7 s, 15-25 s per still, `tools/render.py t1 --jobs 8` = 317 s for 80 frames, `qa.py film` PASS (see go-render-and-qa).
 
 ## 1. The grammar (all from the original's fight shots)
 | beat | rule | source |
@@ -47,7 +47,7 @@ Start from `skills/go-fight-choreography/templates/duel_shot.py`: 80 frames, two
 ## Check (done when)
 ```bash
 uv run python tools/still.py <shot> <h-2> <h-1> <h> <h+1> <h+3> --sheet --out qa/<shot>_hit     # one row per blow: wind-up, smear, contact, impact, reaction
-uv run python skills/go-render-and-qa/scripts/qa.py probe <shot>
+uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot>
 ```
 Good means: the fist or foot visibly touches the target on the contact frame (no gap; `hit()` was applied to that `g`); the reaction pose follows within 3 frames; the smear appears only before the contact; one impact frame per decisive blow; and every blow has an EVENTS row on the same frame.
 

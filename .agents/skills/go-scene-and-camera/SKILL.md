@@ -24,15 +24,15 @@ The original's fight shots look like one world because **one `Camera3D` per fram
 - Measured: `land.ground` takes 6.5 s (night) to 40 s (first, cold sky pano) on the first call, then about 1 s per frame. Render it on twos (`on(f, 2)`) or cache it for a fixed camera (the plate idiom of `shots/f4.py:28-31`). Cache files go under `cache/` with **your own version string** and an atomic write (`np.save(tmp); os.replace(tmp, p)`, as `shots/d6.py:56-64` does). Any change to the plate's inputs must change the file name.
 
 ## 3. A tournament ring (no such builder in the engine; this one is tested)
-`skills/go-scene-and-camera/scripts/arena.py`: a square stone-tile ring with a raised lip, painted per pixel in true perspective. It uses the method of `shots/d2.py:261-273` rocktop, works with the camera inside the ring square, and has contact shadows:
+`.agents/skills/go-scene-and-camera/scripts/arena.py`: a square stone-tile ring with a raised lip, painted per pixel in true perspective. It uses the method of `shots/d2.py:261-273` rocktop, works with the camera inside the ring square, and has contact shadows:
 ```python
-sys.path.insert(0, os.path.join(ROOT, 'skills', 'go-scene-and-camera', 'scripts')); import arena
+sys.path.insert(0, os.path.join(ROOT, '.agents', 'skills', 'go-scene-and-camera', 'scripts')); import arena
 R = arena.Ring(centre=(0., -22.), half=6., top=land.ground_z(0, -22.) + .45, pal='first')   # pal: first night storm rain or a dict
 img = R.paint(land.ground(cam, t, 'first', moon=None).img, cam)       # place first, then the ring
 img = R.shadow(img, cam, x, y, amt=.42 * (1 - height / 1.2))           # before the figures
 F.place(x, y, R.top, heading)                                          # fighters stand on R.top
 ```
-Seen in `skills/go-fight-choreography/templates/duel_shot.py`, which renders and passes QA.
+Seen in `.agents/skills/go-fight-choreography/templates/duel_shot.py`, which renders and passes QA.
 
 ## 4. Camera moves with the original's numbers
 - **Orbit the fighters' midpoint**, the film's workhorse: `e = mid + (sin a·d, -cos a·d, ez)`. a = azimuth, d = 2.5-6 m, ez = -0.4..+1.8 m. Move the azimuth **fast between beats and slow on them**, so the action reads from the side (`shots/g4.py:38-43` AZ table, one full turn in 80 f; `shots/g1.py:22,94-104`).
@@ -57,7 +57,7 @@ Seen in `skills/go-fight-choreography/templates/duel_shot.py`, which renders and
 ## Check (done when)
 ```bash
 uv run python tools/still.py <shot> 0 10 20 30 --sheet --out qa/<shot>_look        # 4 frames: place, ring, figures, an effect
-uv run python skills/go-render-and-qa/scripts/qa.py probe <shot>
+uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot>
 ```
 Good means: the ring or place follows the camera (no sliding between frames), the fighters' feet sit on the surface with a contact shadow, the dust colour belongs to the place, and the effects sit at world points that move with the fighters.
 

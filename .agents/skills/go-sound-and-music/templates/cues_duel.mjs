@@ -1,4 +1,4 @@
-// TEMPLATE cue module for skills/go-fight-choreography/templates/duel_shot.py (shot id t1).  Copy to films/<name>/cues.mjs (the imports are relative to that place) and rename the shot ids.
+// TEMPLATE cue module for .agents/skills/go-fight-choreography/templates/duel_shot.py (shot id t1).  Copy to films/<name>/cues.mjs (the imports are relative to that place) and rename the shot ids.
 // an effect the engine does not have: register it here with the engine's own def() (audio/sfx_core.mjs:7), then cue it like any other
 import { def } from '../../audio/sfx_core.mjs';
 import { crowd } from '../../audio/sfx_phys.mjs';

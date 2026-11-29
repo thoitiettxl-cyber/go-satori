@@ -1,17 +1,17 @@
-"""QA gates for any film made with this repo.  Pass rules live in skills/go-render-and-qa/SKILL.md (set before measuring); this script only measures.
+"""QA gates for any film made with this repo.  Pass rules live in .agents/skills/go-render-and-qa/SKILL.md (set before measuring); this script only measures.
 
-  uv run python skills/go-render-and-qa/scripts/qa.py probe <shot> [frames ...] [--out qa/probe_<shot>]
+  uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <shot> [frames ...] [--out qa/probe_<shot>]
       runs Shot.frame() on sample frames (default: 0, every beat, every EVENTS frame) and checks every hero3 Fig the shot owns:
       silent head fallback (Fig.head_error, db/h3_head.py:125-127), figure height in px (lane head needs >= ~200 px, db/hero3.py:49 lane_min),
       clipping at the frame edge, overlap of two fighters, finite pixels; writes a contact sheet + probe.json
-  uv run python skills/go-render-and-qa/scripts/qa.py film [--mp4 dist/film.mp4] [--ref skills/go-render-and-qa/reference/original_fight.json] [--out qa/film]
+  uv run python .agents/skills/go-render-and-qa/scripts/qa.py film [--mp4 dist/film.mp4] [--ref .agents/skills/go-render-and-qa/reference/original_fight.json] [--out qa/film]
       reads out/<id>.mkv of every shot in film.py: style metrics per shot vs the original's band, frozen runs, one-frame flashes,
       near-black/white frames, frame counts; with --mp4 also loudness, true peak, duration and picture/sound sync (onsets on EVENTS frames)
       writes contact_sheet.jpg (5 frames per shot), film.json, prints PASS/FAIL per gate; exit code 1 on any FAIL
-  uv run python skills/go-render-and-qa/scripts/qa.py ref <shot> [<shot> ...] --save skills/go-render-and-qa/reference/<name>.json
+  uv run python .agents/skills/go-render-and-qa/scripts/qa.py ref <shot> [<shot> ...] --save .agents/skills/go-render-and-qa/reference/<name>.json
       measures already rendered out/<shot>.mkv of the ORIGINAL to make a reference band (how the band in the repo was made)"""
 import sys, os, json, math, argparse, importlib, subprocess, re
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import numpy as np, cv2
 from tools.bins import FF, FP
 SW, SH = 320, 180                                                             # analysis size (metrics are scale-normalised)
@@ -201,7 +201,7 @@ def make_ref(a):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=['probe', 'film', 'ref']); ap.add_argument('rest', nargs='*')
-    ap.add_argument('--out'); ap.add_argument('--mp4'); ap.add_argument('--ref', default='skills/go-render-and-qa/reference/original_fight.json'); ap.add_argument('--save'); ap.add_argument('--sheet')
+    ap.add_argument('--out'); ap.add_argument('--mp4'); ap.add_argument('--ref', default='.agents/skills/go-render-and-qa/reference/original_fight.json'); ap.add_argument('--save'); ap.add_argument('--sheet')
     a = ap.parse_args()
     if a.mode == 'probe': a.shot = a.rest[0]; a.frames = [int(x) for x in a.rest[1:]]; sys.exit(probe(a))
     if a.mode == 'film': a.out = a.out or 'qa/film'; sys.exit(film_qa(a))
