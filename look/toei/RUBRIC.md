@@ -32,3 +32,15 @@ The first R7 draft used plain area IoU with bars face 0.70 / stand 0.75 / action
 
 ## Not covered
 Expression acting and motion. Judged by eye and in R8's defect lists.
+
+## Results, 2026-11-29 (the 3-D route; renders by the final `tools/char_lab.py` on each tree: `qa/char_lab/f_goku_before` = origin/main, `f_goku_p1` = 97e3387, `f_goku_p2` = this branch)
+
+| Goku | face | stand | action |
+|---|---|---|---|
+| R1 tones | FAIL → PASS → PASS | FAIL → PASS → PASS | FAIL → PASS → FAIL (blue 3 tones) |
+| R3 specks (≤25) | 34 → 21 → 27 | 47 → 29 → 27 | 60 → 53 → 44 |
+| R4 taper (≥1.6) | 1.58 → 2.55 → 2.41 | 1.63 → 2.13 → 1.97 | 1.35 → 1.69 → 1.78 |
+| R7 boundary IoU (≥.40) | .115 → .120 → .148 | .193 → .162 → .168 | .114 → .109 → .121 |
+| R8 phase 2 vs phase 1 (sonnet-5-5, blind) | chosen 5 : 4 | chosen 5 : 4.5 | chosen 4.5 : 4 |
+
+R8: phase 2 chosen in 3 of 3 Goku panels, mean 4.7 (bar 6.0): FAIL. Vegeta was rendered (`f_vegeta_before`, `f_vegeta_p2`) but not judged. Against the 2-D specs drawn from the same references (`look/ref2d/README.md`) the 3-D route lost the face (4 : 8) and the action (4 : 7) and won the full body (6 : 5).
