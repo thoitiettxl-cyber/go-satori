@@ -1,0 +1,58 @@
+# Recipes for recurring tasks
+
+`P` = `.mm/env/bin/python` (`docs/DEVELOPMENT.md`), run from the repo root with `PYTHONUTF8=1` on Windows. Each recipe lists files in the order to edit and the check that proves it. Tags: `[S]` = derived from code, not exercised end to end; `[?]` = not run.
+
+## Fix how one shot looks (most common)
+
+1. Find the shot: `film.py:2-9` gives the id and its film frames; local frame = film frame - start.
+2. Edit `shots/<id>.py` (`frame()` dispatches on the local frame). If the drawing comes from a character or engine module, the shot's imports at the top of the file say which (`shots/a1.py:3-14`).
+3. If the shot caches plates (`grep -n "cache/" shots/<id>.py`), bump the version in the key or delete those files.
+4. Check: `P tools/still.py <id> <f> [...]` before and after; `--strip a:b:2` for motion. Then `P tools/film.py --only <id>` and confirm the frame count with `ffprobe -count_packets` (`tools/film.py:14-21`).
+
+## Change a character (look, face, hair, hands)
+
+1. Lane files: Goku `chars/goku_*.py`, kid Goku `chars/kid*.py`, Gohan `chars/gohan*.py` + `chars/fkit.py`, Piccolo `chars/piccolo.py`, Vegeta `chars/vegeta.py`, Frieza `chars/frieza.py`, Bulma/Krillin/Roshi `chars/friends.py`, chibi versions `chars/chibi_*.py`. 3-D body and poses: `db/h3_pose.py`, `db/h3_body.py`; head dispatch `db/h3_head.py:72`.
+2. Find every shot that uses it: `grep -ln "<module name>" shots/*.py chars/*.py` (there is no dependency tool; `chars/fkit.py` alone is imported by many modules [S]).
+3. Check: lane QA (`P -m chars.goku_qa sheet`, `mkdir -p qa/chibi && P chars/chibi_test.py stick goku 9`), then `tools/still.py` on each dependent shot.
+
+## Add a new character [S]
+
+Not supported by a generic path. Minimum, from code: an entry in `CHAR_BODY` (`db/h3_pose.py:40`) or `Fig(...)` raises `KeyError` (`db/hero3.py:47`); a costume in `VARIANT` (`db/h3_body.py:28`); a head lane branch in `db/h3_head.py:72` plus a `chars/<name>.py` (without it a generic head is drawn silently, `db/h3_head.py:89-90`); default expression in `DEF_EXPR` (`db/h3_head.py:94`); poses in `db/h3_pose.py`. Then use it in a shot and verify with `tools/still.py`. Read `docs/GOTCHAS.md` section 5 first.
+
+## Re-time a shot or change the script
+
+1. `film.py:2-9`: change the length and every later start; `film.py:13` must still pass and `N` stays 2800 unless you also change the audio lengths.
+2. `n` in `shots/<id>.py` (e.g. `shots/a1.py:29`), the frame dispatch and keyframe literals in that file, and its `EVENTS`.
+3. Copy the new table into `audio/cues.mjs:8` and move that shot's cues and any `SILENCES` (`audio/cues.mjs:22`).
+4. If the total length changes: `tools/film.py:37,39` (`stop=48`, `st=117.6`, `-t 118.667`), `tools/srt.py:10` (118.4), `audio/mix.mjs:15` and `audio/voice_wordless.mjs:4` (2848), `db/__init__.py:7`, `audio/make_score.mjs` (bars).
+5. Bump or delete the shot's caches. Check: `P -c "import film"` (assert), `P tools/events.py`, `tools/still.py` on the changed frames, then `tools/film.py --only <id>`.
+
+## Add a shot [S]
+
+Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (`id`, `n`, `finish`, `EVENTS`, `setup`, `frame`; copy the closest existing shot); a `CUES` entry in `audio/cues.mjs`. Check as above; `tools/film.py` picks it up because it renders every `shots/<id>.py` listed in `film.SHOTS` (`tools/film.py:28`).
+
+## Sound: add or fix an effect
+
+1. `def('name', {...}, fn)` in an `audio/sfx_<N>.mjs` (registry `audio/sfx_core.mjs:7`).
+2. Audition: `node audio/sfx_lib.mjs one name out/x.wav '{"seed":2}'`; list: `node audio/sfx_lib.mjs list` (both ran, exit 0).
+3. Place it: a cue `[local frame, 'name', {...}]` under the shot in `audio/cues.mjs`, or a `snap` to a picture event name.
+4. Check: `P tools/events.py`, `node --expose-gc audio/mix.mjs`, then read `out/mix_report.txt` / `out/cue_list.txt`.
+
+## Sound: change melody, chords or lyrics
+
+1. `audio/make_score.mjs` (tables near the top), then `node audio/make_score.mjs` (prints `problems N`); commit the regenerated `audio/score.json` with it.
+2. `node audio/band.mjs check`; acting for a new line id goes in `audio/voice_style.mjs`.
+3. Re-render: `VOUT=out/stems/ node audio/voice.mjs --jobs 3` (Windows) / `node audio/voice.mjs --jobs 2` (README), `node audio/band.mjs all`, `node --expose-gc audio/mix.mjs`; subtitles come from `tools/srt.py` at assemble time.
+
+## Add a dependency
+
+- Python: add it to the micromamba line in `README.md` (the only dependency list; there is no `pyproject.toml` or `requirements.txt`) and say why in the commit. Ask the owner first: the repo's premise is code-only (`docs/DECISIONS.md`).
+- Node: the sound side is deliberately package-free (`audio/inst_core.mjs:1`). Do not add `package.json` without the owner's decision.
+
+## Add a tool script
+
+Put it in `tools/` AND add a `!tools/<name>` line to `.gitignore` (`.gitignore:16-25`), or it will not be committed. That is a config change: ask first.
+
+## Release / build the film
+
+`README.md` Build order: `tools/film.py --jobs 4` -> `tools/events.py` -> `audio/voice.mjs` + `audio/voice_wordless.mjs` -> `audio/band.mjs all` -> `audio/mix.mjs` -> `tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Then `P tools/pops.py dist/go.mp4`. There is no versioning or release process in the repo.
