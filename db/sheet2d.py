@@ -120,9 +120,15 @@ def spiky(c, tips, depth=.42, lean=0., wide=.5):
     return out
 
 
+def rig_pose(spec, fig, cam, f=0, scale=False):
+    """approach C: the pose of a db.hero3 figure (any POSES entry, any camera) as a puppet pose, through spec.HERO3 = {bone: hero3 joint}
+    (joints: pelvis chest neck head shL elL wrL hpL knL anL and R); returns (pose, points)"""
+    pts = hero3_points(fig, cam, f); m = {b: pts[j] for b, j in spec.HERO3.items() if j in pts}; return Puppet(spec).fit(m, scale), m
+
+
 def hero3_points(fig, cam, f=0, joints=None):
     """screen joints of a posed db.hero3 figure, for Puppet.fit after mapping to the spec's bone names: {name: (x, y) px}"""
     sk = fig.skel(f); pr = lambda v: tuple(float(c) for c in cam.project(np.asarray(v, float))[0][:2])
     d = dict(pelvis=sk.pel, chest=sk.chest, neck=sk.neck, head=sk.head)
-    for q in 'LR': d.update({'sh' + q: sk.sh[q], 'el' + q: sk.el[q], 'wr' + q: sk.wr[q], 'kn' + q: sk.kn[q], 'an' + q: sk.an[q]})
+    for q in 'LR': d.update({'sh' + q: sk.sh[q], 'el' + q: sk.el[q], 'wr' + q: sk.wr[q], 'hp' + q: sk.hip[q], 'kn' + q: sk.kn[q], 'an' + q: sk.an[q]})
     return {k: pr(v) for k, v in d.items() if joints is None or k in joints}

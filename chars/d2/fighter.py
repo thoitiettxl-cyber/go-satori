@@ -85,3 +85,4 @@ PARTS = [
 ]
 POSES = dict(guard=dict(uarmL=(35,), farmL=(110,), uarmR=(-35,), farmR=(-110,), thighL=(6,), thighR=(-6,)),
              punch=dict(chest=(-4,), uarmR=(-95,), farmR=(-10,), uarmL=(40,), farmL=(120,), thighL=(10,), shinL=(-8,), thighR=(-12,), head=(-4,)))
+HERO3 = dict(pelvis='pelvis', chest='chest', head='neck', uarmL='shR', farmL='elR', handL='wrR', uarmR='shL', farmR='elL', handR='wrL', thighL='hpR', shinL='knR', footL='anR', thighR='hpL', shinR='knL', footR='anL')     # front view: the character's right is the viewer's left

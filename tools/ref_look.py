@@ -1,7 +1,7 @@
 """python tools/ref_look.py <cmd> ...   reference -> code drawing loop (.agents/skills/go-draw-from-reference/SKILL.md)
   grid    <ref> [--out d]                        d/grid.jpg: the reference with a coordinate grid (units of image height, lines every .05) to read points off; prints the figure box
   palette <ref> [--out d]                        d/palette.json + d/palette.jpg: flat colour families of the figure (base / shadow / highlight guesses), share of the figure
-  draw    <spec.py> [--out d] [--pose JSON] [--name n]   renders a db.sheet2d spec on a paper card at the reference's size: d/<n>.png, d/<n>_a.png
+  draw    <spec.py> [--out d] [--pose JSON | --posename p | --hero3 char:POSE] [--name n]   renders a db.sheet2d spec on a paper card at the reference's size: d/<n>.png, d/<n>_a.png
   overlay <ref> <render.png> [--out f]           the reference faded, the render's silhouette edge in red and its ink in blue (for moving points)
   score   <ref> <render.png> [--alpha a.png] [--json f]   S1-S6 (see BARS), prints one line per criterion, exit 0 always
   judge   <ref> <A.png> <B.png> --out d [--seed n]  blind panel d/panel.jpg (reference | 1 | 2, order from a seeded coin); the key goes to ~/tmp/ref_judge_keys/ (outside d)
@@ -90,6 +90,12 @@ def cmd_draw(a):
     pp = Puppet.load(a.spec); ref = getattr(pp.S, 'REF', None); hh = 1080
     w = int(round(cv2.imread(os.path.join(ROOT, ref)).shape[1] / cv2.imread(os.path.join(ROOT, ref)).shape[0] * hh)) if ref else 1080
     pose = json.loads(a.pose) if a.pose else getattr(pp.S, 'POSES', {}).get(a.posename, None)
+    if a.hero3:                                                                     # --hero3 goku:guard -> the db.hero3 figure's pose, seen from the front, drives the puppet
+        from db.hero3 import Fig, P as HP
+        from db.cam import Camera3D
+        from db.sheet2d import rig_pose
+        ch, _, pn = a.hero3.partition(':'); F = Fig(ch).pose(HP(pn) if pn else HP()).place(0, 0, 0, heading=math.pi); hz = F.skel().H
+        pose, _ = rig_pose(pp.S, F, Camera3D((0, -4.2 * hz / 1.76, .95 * hz / 1.76), (0, 0, .95 * hz / 1.76), focal=1500.))
     L = pp.draw(h=pp.height * hh, at=pp.feet * hh, pose=pose, w=w, hh=hh)
     img = np.empty(L.shape[:2] + (3,), np.float32); img[:] = np.array(CARD, np.float32) / 255; img = img * (1 - L[..., 3:4]) + L[..., :3]
     os.makedirs(a.out, exist_ok=True); n = a.name or os.path.splitext(os.path.basename(a.spec))[0]
@@ -194,7 +200,7 @@ def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
     p = sp.add_parser('grid'); p.add_argument('ref'); p.add_argument('--out', default='qa/ref_look')
     p = sp.add_parser('palette'); p.add_argument('ref'); p.add_argument('--out', default='qa/ref_look')
-    p = sp.add_parser('draw'); p.add_argument('spec'); p.add_argument('--out', default='qa/ref_look'); p.add_argument('--pose', default=None); p.add_argument('--posename', default=None); p.add_argument('--name', default=None)
+    p = sp.add_parser('draw'); p.add_argument('spec'); p.add_argument('--out', default='qa/ref_look'); p.add_argument('--pose', default=None); p.add_argument('--posename', default=None); p.add_argument('--hero3', default=None); p.add_argument('--name', default=None)
     p = sp.add_parser('overlay'); p.add_argument('ref'); p.add_argument('render'); p.add_argument('--out', default=None)
     p = sp.add_parser('score'); p.add_argument('ref'); p.add_argument('render'); p.add_argument('--alpha', default=None); p.add_argument('--json', default=None)
     p = sp.add_parser('judge'); p.add_argument('ref'); p.add_argument('a'); p.add_argument('b'); p.add_argument('--out', required=True); p.add_argument('--seed', type=int, default=1)
