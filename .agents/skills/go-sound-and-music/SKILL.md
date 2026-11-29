@@ -76,6 +76,7 @@ For a richer score, write instrument events `{t, dur, n, v}` for `G.brass`, `B.s
 ## Traps
 - `node audio/mix.mjs` refuses to run if a stem was written less than 15 s ago (`audio/mix.mjs:80` stemGuard). It is also the wrong mixer for a new film anyway.
 - `tools/srt.py` crashes on a score without lyric lines (`tools/srt.py:10`). `tools/film.py --assemble` runs it first, so use `assemble.py`.
+- Every event whose kind matches the sync gate's list (hit block kick punch impact crater plant stomp land blow clash smash slam) needs a sound with a hard transient. A soft `boot_plant v:0/1` at -3 dB does not register as an onset. Use `v:2` plus `weight_drop`, or name a quiet footstep `step` (not gated).
 - A landing heard under a long whoosh has no onset. Give it a hard transient (`weight_drop`, `boot_plant v2`). The QA sync gate caught exactly this in the ref film before the fix.
 - `harmony.mjs` reads the original `score.json` at import. Pass `chord` (mix_short does, from `KEY`), or tonal effects follow the original's chord plan.
 - Paths for node on Windows: give it `cygpath -m` paths. `/tmp` in Git Bash is not node's `/tmp`.

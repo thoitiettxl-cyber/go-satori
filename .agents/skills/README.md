@@ -14,4 +14,4 @@ What the repo does not carry is the knowledge of how the original uses them. The
 
 Order for a new film: brief-to-shots → character-design → scene-and-camera → fight-choreography → render-and-qa (probe) → sound-and-music → render-and-qa (film). The worked example in all of them is `go-fight-choreography/templates/duel_shot.py`: one 80-frame duel on a tiled ring, rendered and passed through the same QA.
 
-Environment (all skills): `uv sync` once, then `uv run python ...`. ffmpeg comes from PATH: `tools/bins.py` falls back to PATH when `.mm/env` is absent. Node 24+ for sound.
+Environment (all skills): `uv sync` once, then `uv run python ...`. ffmpeg comes from `.mm/env/bin` if it exists, else from PATH (`tools/film.py:7-8`). Windows notes: `docs/DEVELOPMENT.md`. Node 24+ for sound.

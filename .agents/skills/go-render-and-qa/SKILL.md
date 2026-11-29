@@ -33,6 +33,8 @@ The reference band `.agents/skills/go-render-and-qa/reference/original_fight.jso
 | sat (HSV S mean) | colour | 0.288 - 0.701 |
 | edges (Canny density) | ink line density, the cel look | 0.070 - 0.192 |
 | motion (median abs frame diff) | how alive the frames are (camera + action) | 5.76 - 40.6 |
+
+Motion is the **median** over all frames. Shots drawn on twos with a still camera score about half of the same shot on ones. The original keeps its camera moving on every frame even in calm shots, so a calm shot should drift or push the camera on ones rather than hold.
 A film **passes** only if `qa.py film --mp4` prints PASS for every gate (the exit code is 0):
 1. **complete**: every shot in `film.py` rendered with exactly `n` frames.
 2. **no picture defects**: no undeclared frozen run ≥ 14 frames, no one-frame flash, no near-black/near-white frame. Impact frames, holds and whites are allowed on frames that EVENTS declares (`impact|hit|flash|white|black|hold|silence|still|freeze|cut`, or `to=` ranges).
@@ -40,8 +42,9 @@ A film **passes** only if `qa.py film --mp4` prints PASS for every gate (the exi
 4. **loudness** -20..-12 LUFS integrated; **peak** ≤ -0.5 dBFS; **duration** = N/24 + 1 s (±1.2 s).
 5. **sync ≥ 80 %**: an audio onset within ±2 frames of each sounding event (hit block kick punch impact crater plant stomp land blow clash smash slam).
 6. **no fight event without a sound** (`out/mix_short_report.json` unplaced).
+7. **a face reads somewhere**: some probed frame has a fighter with `head_s` ≥ 60 px per head unit (original g1 contact frames: 77-92). **shot sizes vary**: the largest figure per shot differs by at least ×2 across the film (wide vs close). Both are read from `qa/probe_<id>/probe.json`, so run the probes with their default `--out` first.
 And `qa.py probe` PASS for every shot that has a fighter: no lane-head fallback (`db/h3_head.py:125-127`), no new character drawn with the bald built-in head, a finite 1080×1920 picture, EVENTS inside the shot.
-The gates were tested against known-good and known-bad cases. Known-good: the duel template passes all 8 film gates and the probe. Known-bad, each one fails: a flat grey shot (frozen run + style), the original d2 at frame 70 (`head_error KeyError('shout')`), a registered name without a head lane, sound delayed 6 frames (sync 0 %) and delayed 2 frames (sync 75 %).
+The gates were tested against known-good and known-bad cases. Known-good: the duel template passes the picture, style and sound gates and the probe. Known-bad, each one fails: a flat grey shot (frozen run + style), the original d2 at frame 70 (`head_error KeyError('shout')`), a registered name without a head lane, sound delayed 6 frames (sync 0 %) and delayed 2 frames (sync 75 %).
 The gates are necessary, not sufficient: the band says "looks like the original's fight shots", not "is a good film". Always finish with the human check below.
 
 ## 4. Human check (contact sheets)

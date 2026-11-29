@@ -13,7 +13,8 @@
 import sys, os, json, math, argparse, importlib, subprocess, re
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')); sys.path.insert(0, ROOT); os.chdir(ROOT)
 import numpy as np, cv2
-from tools.bins import FF, FP
+BIN = lambda n: next((p for p in ('.mm/env/bin/' + n, '.mm/env/bin/' + n + '.exe') if os.path.exists(p)), n)      # same rule as tools/film.py: the conda env if present, else PATH
+FF, FP = BIN('ffmpeg'), BIN('ffprobe')
 SW, SH = 320, 180                                                             # analysis size (metrics are scale-normalised)
 SOUNDING = re.compile(r'hit|block|kick|punch|impact|crater|plant|stomp|land|blow|clash|smash|slam')          # air sounds (whiff, whoosh) have soft onsets: not gated
 
@@ -125,6 +126,8 @@ def probe(a):
                     q.update(bbox=[int(x0), int(y0), int(x1), int(y1)], height_px=int(y1 - y0), cover=round(float(m.mean()), 4),
                              touches_edge=bool(x0 <= 1 or y0 <= 1 or x1 >= 1918 or y1 >= 1078))
             px = F.info.get('px') if isinstance(F.info, dict) else None
+            hh = F.info.get('head') if isinstance(F.info, dict) else None
+            if isinstance(hh, dict) and 's' in hh: q['head_s'] = round(float(hh['s']), 1)                    # px per head unit (half a head): the face reads from ~40
             if px is not None: q['fig_px'] = round(float(px), 1)
             if q['head_error']: rep['fail'].append(f'f{f} {name}: head fell back to the built-in head: {q["head_error"][:160]}')
             D = getattr(F, '_last', None); hd = F.info.get('head') if isinstance(F.info, dict) else None
@@ -168,6 +171,18 @@ def film_qa(a):
             for k, (lo, hi) in band.items():
                 if not (lo <= m[k] <= hi): bad.append(f'{s}.{k}={m[k]:.4f} not in [{lo:.4f}, {hi:.4f}]')
         rep['style_outside_band'] = bad; G['style inside the original band'] = not bad
+    sizes = {}                                                                # shot sizes from the probes (qa.py probe <id> --out qa/probe_<id>)
+    for s, _, _ in FM.SHOTS:
+        pj = f'qa/probe_{s}/probe.json'
+        if os.path.exists(pj):
+            fr_ = json.load(open(pj))['frames'].values(); v = [q for d in fr_ for q in d.values() if isinstance(q, dict)]
+            if v: sizes[s] = dict(max_height=max(q.get('height_px', 0) for q in v), max_head_s=max(q.get('head_s', 0) for q in v))
+    rep['sizes'] = sizes
+    if sizes:
+        hs = [q['max_height'] for q in sizes.values() if q['max_height']]
+        G['a face reads somewhere (head_s >= 60)'] = max(q['max_head_s'] for q in sizes.values()) >= 60
+        G['shot sizes vary (largest figure x2 across shots)'] = len(hs) > 1 and max(hs) >= 2 * min(hs)
+    else: G['probes present (qa/probe_<id>/probe.json)'] = False
     if a.mp4:
         I, P = loudness(a.mp4); d = float(subprocess.run([FP, '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', a.mp4], capture_output=True, text=True).stdout or 0)
         rep['audio'] = dict(lufs=I, peak_dbfs=P, duration=d, want=FM.N / 24.)
@@ -184,6 +199,7 @@ def film_qa(a):
     for d in rep['defects'][:20]: print('  defect', d)
     for b in rep.get('style_outside_band', [])[:20]: print('  style', b)
     if 'audio' in rep: print('  audio', {k: v for k, v in rep['audio'].items() if k != 'unplaced'})
+    for k, v in sizes.items(): print('  size', k, v)
     for k, v in G.items(): print(('PASS ' if v else 'FAIL ') + k)
     print(f'{out}/contact_sheet.jpg'); return 0 if all(G.values()) else 1
 
