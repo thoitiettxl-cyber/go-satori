@@ -24,7 +24,7 @@ Tags: no tag = checked by reading the cited line or by grep on 2026-11-29. `[S]`
 ## Caching
 
 - Static plates go to `cache/` as float16 `.npy`/`.npz`, loaded and cast to float32. The key carries a hand-bumped version: `shots/g3.py:20,31`, `db/letters_brush.py:254,257`, `audio/inst_drums.mjs:3`. Bump it whenever you change what the plate draws (see `docs/GOTCHAS.md` section 4).
-- Safe write pattern (use it for new caches): write `<path>.<pid>.npz`, then `os.replace` (`db/sumi.py:405`, `shots/d6.py:63`). Audio uses `.part` + `renameSync` (`audio/voice.mjs:89`).
+- Safe write pattern (use it for new caches): write `<path>.<pid>.npz`, then `os.replace` (`db/sumi.py:405`, `shots/d6.py:63`). Voice stems use `.part` + `renameSync` (`audio/voice.mjs:89`); band stems are written in place (`audio/band.mjs:172`).
 
 ## Errors and logging
 

@@ -26,27 +26,27 @@ Chỉ thêm file tài liệu. Không đổi mã nguồn, cấu hình, dependency
 
 ## 2. Bảng lệnh
 
-Mọi lệnh chạy từ gốc worktree, với `P=.mm/env/bin/python` và `PYTHONUTF8=1`.
+Mọi lệnh chạy từ gốc worktree, với `P=.mm/env/bin/python` (then call it as `$P`) và `PYTHONUTF8=1`.
 
 ### Đã xác minh (exit 0)
 
 | Lệnh | Thời gian | Kết quả |
 |---|---|---|
 | `uv venv --python 3.12 .mm/env` + `uv pip install ...` + copy `python.exe`, `ffmpeg.exe`, `ffprobe.exe` vào `.mm/env/bin/` | 3 s (cache uv ấm) | |
-| `P tools/still.py g3 60` | 242 s khi cache lạnh, 11 s khi cache ấm | md5 hai lần chạy trùng nhau |
-| `P tools/still.py h5 --strip 20:26:2` | 29 s | |
-| `P tools/still.py h5 30 --raw --crop 100,100` | 10 s | |
-| `P tools/film.py --only h5 --jobs 4` (gọi `tools/render.py`) | 151 s | `out/h5.mkv` 60 frame |
-| `P tools/events.py` | 34 s | 694 event, 0 draft |
-| `P tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` | 19 s | |
-| `P tools/pops.py dist/go.mp4` | 1 s | không phát hiện lỗi |
-| `P -c "import film"` | 0 s | |
-| `P -c "import shots.h5"` | 4 s | |
-| `P -m chars.goku_qa sheet` | 36 s | |
-| `P -m chars.goku_qa hands` | 62 s | |
-| `P chars/chibi_test.py line` | 5 s | chỉ ghi ảnh khi `qa/chibi/` đã tồn tại |
-| `P chars/chibi_test.py stick goku 9` | 6 s | |
-| `P -m db.ki_qa aura` | 26 s | chỉ ghi ảnh khi `qa/ki/` đã tồn tại |
+| `$P tools/still.py g3 60` | 242 s khi cache lạnh, 11 s khi cache ấm | md5 hai lần chạy trùng nhau |
+| `$P tools/still.py h5 --strip 20:26:2` | 29 s | |
+| `$P tools/still.py h5 30 --raw --crop 100,100` | 10 s | |
+| `$P tools/film.py --only h5 --jobs 4` (gọi `tools/render.py`) | 151 s | `out/h5.mkv` 60 frame |
+| `$P tools/events.py` | 34 s | 694 event, 0 draft |
+| `$P tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` | 19 s | |
+| `$P tools/pops.py dist/go.mp4` | 1 s | không phát hiện lỗi |
+| `$P -c "import film"` | 0 s | |
+| `$P -c "import shots.h5"` | 4 s | |
+| `$P -m chars.goku_qa sheet` | 36 s | |
+| `$P -m chars.goku_qa hands` | 62 s | |
+| `$P chars/chibi_test.py line` | 5 s | chỉ ghi ảnh khi `qa/chibi/` đã tồn tại |
+| `$P chars/chibi_test.py stick goku 9` | 6 s | |
+| `$P -m db.ki_qa aura` | 26 s | chỉ ghi ảnh khi `qa/ki/` đã tồn tại |
 | `node audio/make_score.mjs` | <1 s | `problems 5`; file `score.json` byte giống hệt HEAD |
 | `node audio/cues.mjs` | 1 s | `events_draft.json` giống hệt HEAD |
 | `node audio/band.mjs check` | 1 s | |
@@ -57,18 +57,19 @@ Mọi lệnh chạy từ gốc worktree, với `P=.mm/env/bin/python` và `PYTHO
 | `VOUT=out/stems/ node audio/voice.mjs --jobs 3` | 478 s | |
 | `node audio/band.mjs all` | 753 s | |
 | `node --expose-gc audio/mix.mjs` | 309 s (không có stem wordless), 379 s (có) | -14.05 LUFS, true peak -1.15 dBTP |
-| `FORCE=1 P tools/film.py --assemble --crf 16` | 27 s | `dist/go.mp4` chỉ có 108 frame hình, vì mới render mỗi h5; audio dài 118.666 s |
+| `FORCE=1 $P tools/film.py --assemble --crf 16` | 27 s | `dist/go.mp4` chỉ có 108 frame hình, vì mới render mỗi h5; audio dài 118.666 s |
+| `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` | 27 s | `dist/go.mp4` không bị đổi (md5 giữ nguyên) |
 | Script kiểm timeline: `Shot.n == film.LEN` và `cues.SHOTS == film.SHOTS` | | đúng cho cả 41 shot |
 
 ### Lỗi (nguyên nhân thật)
 
 | Lệnh | Lỗi | Nguyên nhân |
 |---|---|---|
-| `P tools/events.py` khi không có `PYTHONUTF8=1` | exit 1, `UnicodeDecodeError` cp1252 | `open()` không chỉ định encoding (`tools/events.py:7`) |
+| `$P tools/events.py` khi không có `PYTHONUTF8=1` | exit 1, `UnicodeDecodeError` cp1252 | `open()` không chỉ định encoding (`tools/events.py:7`) |
 | `node audio/voice_wordless.mjs` | exit 1, `ENOENT C:\C:\...` | dùng `URL.pathname` làm đường dẫn file trên Windows (`audio/voice_wordless.mjs:46`) |
 | `node audio/voice.mjs` không có `VOUT` | lỗi `ENOENT` | cùng nguyên nhân, `audio/voice.mjs:88`; tôi tái hiện bằng đúng biểu thức đó trong một lệnh node một dòng |
-| `P -m chars.goku_qa small` | exit 1, `KeyError` | mode `small` có trong docstring nhưng không có trong code |
-| `P tools/render.py h5 --every 1` | exit 2 | cờ `--every` có trong docstring nhưng không có trong parser |
+| `$P -m chars.goku_qa small` | exit 1, `KeyError` | mode `small` có trong docstring nhưng không có trong code |
+| `$P tools/render.py h5 --every 1` | exit 2 | cờ `--every` có trong docstring nhưng không có trong parser |
 | `tools/film.py --assemble` khi không có `FORCE` mà thiếu shot | exit 1 | đúng thiết kế (`tools/film.py:34`) |
 
 - `voice_wordless` chạy được qua một shim chỉ dùng để thử: `node --import` một file nằm ngoài repo, sửa đường dẫn `/C:/` cho `fs`. Kết quả exit 0 trong 45 s.
@@ -78,7 +79,7 @@ Mọi lệnh chạy từ gốc worktree, với `P=.mm/env/bin/python` và `PYTHO
 | Lệnh | Lý do |
 |---|---|
 | `micromamba create ...` (README) | máy không có micromamba |
-| `P tools/film.py --jobs 4` (toàn phim) | 41 shot; riêng một shot đã cần tới 228 s để vẽ plate lần đầu, vượt quỹ thời gian |
+| `$P tools/film.py --jobs 4` (toàn phim) | 41 shot; riêng một shot đã cần tới 228 s để vẽ plate lần đầu, vượt quỹ thời gian |
 | `tools/sheet.sh`, `tools/rough.sh` | cần zsh, máy không có |
 | `node audio/voice_fit.mjs` | sẽ ghi đè file đã track `audio/voice_vowels.mjs` |
 | `look.py --film`; `mix.mjs --solo/--nosfx/...`; `voice.mjs --only` và `VL=`; `band.mjs stem/mix`; `voice_test.mjs`, `voice_lines.mjs`, `voice_cut.mjs` | chỉ đọc cú pháp từ code, chưa chạy |
@@ -144,6 +145,7 @@ Ba sub-agent (`devin/claude-sonnet-5-5`) chạy riêng từng vòng. Mỗi agent
 - **4a, đường dẫn:**
   - Chạy script bên dưới trên `AGENTS.md`, `CLAUDE.md` và `docs/*` (trừ báo cáo này, vì báo cáo cố ý nhắc tên file nháp): in `clean`, exit 0. Các tên được docs ghi rõ là không tồn tại (tool mất ở mục 3.8, `package.json`, `.github/`...) nằm trong allow-list.
   - Thử negative: một file giả có `tools/nope.py` và `film.py:99`. Script bắt được cả hai; `film.py:13` hợp lệ thì qua.
+  - Devin Review (trên Linux) phát hiện script bản đầu cho qua placeholder `audio/...` trong `AGENTS.md`, vì Windows bỏ dấu chấm cuối đường dẫn (`audio/...` thành `audio`). Đã sửa cả docs (`audio/<script>.mjs`) lẫn script (dòng kiểm `p.endswith('.')`).
 - **4b, lệnh:** xem mục 2. Mọi lệnh trong docs đều đã chạy hoặc gắn [?].
 - **4c, khẳng định:**
   - Lấy ngẫu nhiên 30 khẳng định path:dòng (seed 2026 lấy 20, seed 99 lấy 10) và đặt cạnh dòng nguồn. Cả 30 đều khớp.
@@ -151,7 +153,7 @@ Ba sub-agent (`devin/claude-sonnet-5-5`) chạy riêng từng vòng. Mỗi agent
   - Các số dòng sub-agent đưa cho `db/comp.py` bị lệch (họ ghi 105/190, thực tế là 118/206). Tôi đã sửa theo `grep -n`.
 - **4e, độ dài:** `AGENTS.md` có 88 dòng, dưới giới hạn 150.
 
-Script 4a. Lưu thành `check_paths.py`, kèm file `allow.txt` cùng thư mục chứa các tên được phép vắng mặt. Chạy bằng `P check_paths.py <repo>`; exit 0 nghĩa là sạch.
+Script 4a. Lưu thành `check_paths.py`, kèm file `allow.txt` cùng thư mục chứa các tên được phép vắng mặt. Chạy bằng `$P check_paths.py <repo>`; exit 0 nghĩa là sạch.
 
 ```python
 import re, os, sys, glob
@@ -169,7 +171,8 @@ for d in docs:
                 p, lines = m.group(1), m.group(2)
                 if p.startswith(('http', 'node:')) or p in ALLOW or any(c in p for c in '<>*%') or p.startswith(GEN): continue
                 if '/' not in p and not os.path.exists(p) and glob.glob('**/' + p, recursive=True): continue
-                if not os.path.exists(p): bad.append(f'{d}:{ln}: missing {p}'); continue
+                if not os.path.exists(p) or p.endswith('.'):  # Windows drops trailing dots: 'audio/...' would pass as 'audio'
+                    bad.append(f'{d}:{ln}: missing {p}'); continue
                 if lines and os.path.isfile(p):
                     n = sum(1 for _ in open(p, encoding='utf-8', errors='replace'))
                     bad += [f'{d}:{ln}: {p}:{q} > {n}' for q in lines.split(',') if int(q.split('-')[-1]) > n]
@@ -178,6 +181,19 @@ print('\n'.join(bad) or 'clean'); sys.exit(1 if bad else 0)
 
 Nội dung `allow.txt` (mỗi dòng một tên): `thoitiettxl-cyber/go-satori out.jpg out.wav package.json .github/ requirements.txt bin/ ../out/stems/ vox_wordless.wav tools/h3_qa.py tools/hands_hero.py tools/voice_score.py tools/voice_diction.py`.
 
-## 8. PR
+## 8. Review trên PR và cách xử lý
+
+Devin Review nêu 8 điểm. Tôi kiểm từng điểm với code; cả 8 đều đúng và đã sửa trong commit sau:
+
+1. Placeholder `audio/...` làm hỏng script kiểm path trên Linux: đã sửa (xem mục 7).
+2. `FORCE=1` không kèm `--out` sẽ ghi đè `dist/go.mp4` bằng bản cắt thiếu: docs giờ dùng `--out dist/preview.mp4`. Đã chạy thử, exit 0 trong 27 s, md5 của `dist/go.mp4` không đổi.
+3. Công thức sửa shot bỏ sót plate ở shot khác (g3 dựng bells từ a2): đã thêm bước grep `shots.<id>`.
+4. `P tools/...` không chạy được khi dán vào bash: đổi thành `$P`.
+5. Công thức đổi nhịp bỏ sót các mốc audio tuyệt đối: đã thêm `RISES`/`SYL` (`audio/mix.mjs:20-22`), `CUTS` (`audio/band.mjs:22`), `CUT` và vị trí scream (`audio/voice.mjs:43,57`), các frame trong `audio/voice_wordless.mjs:28-44`.
+6. `events.py` exit 0 nhưng có thể đang dùng event cũ: định nghĩa xong giờ yêu cầu không có dòng `kept last good events`.
+7. Dấu `|` không escape làm vỡ bảng: đã escape 4 chỗ.
+8. Stem band không ghi atomic: sửa DECISIONS và CONVENTIONS (`audio/band.mjs:172` ghi thẳng file).
+
+## 9. PR
 
 https://github.com/thoitiettxl-cyber/go-satori/pull/1 (nhánh `thoitiettxl-cyber/docs-harness` -> `main`). Repo không có CI nên không có check nào; trạng thái review xem ở PR.

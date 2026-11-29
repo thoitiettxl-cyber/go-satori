@@ -31,21 +31,21 @@ export PYTHONUTF8=1
 
 Exit 0, 3 s with a warm uv cache (first download about 27 s). Versions installed: numpy 2.5.5, opencv 5.1.0, pycairo 1.29.2, scipy 1.18.1, Pillow 13.0.0, numba 0.68.1, soundfile 0.14.0. Windows appends `.exe`, so the tools' `.mm/env/bin/python` and `.mm/env/bin/ffmpeg` resolve.
 
-## Run log (all from the repo root, `P=.mm/env/bin/python`, `PYTHONUTF8=1`)
+## Run log (all from the repo root, `P=.mm/env/bin/python` (then call it as `$P`), `PYTHONUTF8=1`)
 
 | Step | Command | Result |
 |---|---|---|
-| One still | `P tools/still.py g3 60` | exit 0; 242 s with empty `cache/` (setup 227.7 s), 11 s warm; writes `qa/g3/f0060.jpg`, `cache/g3_*` |
-| One shot via the batch tool | `P tools/film.py --only h5 --jobs 4` | exit 0, 151 s; `out/h5.mkv` (60 frames); `cache/satori_page_v6.npz` |
-| Picture events | `P tools/events.py` | exit 0, 34 s; `out/events.json`, 694 events. Without `PYTHONUTF8=1`: exit 1 (`UnicodeDecodeError`, `tools/events.py:7`) |
+| One still | `$P tools/still.py g3 60` | exit 0; 242 s with empty `cache/` (setup 227.7 s), 11 s warm; writes `qa/g3/f0060.jpg`, `cache/g3_*` |
+| One shot via the batch tool | `$P tools/film.py --only h5 --jobs 4` | exit 0, 151 s; `out/h5.mkv` (60 frames); `cache/satori_page_v6.npz` |
+| Picture events | `$P tools/events.py` | exit 0, 34 s; `out/events.json`, 694 events. Without `PYTHONUTF8=1`: exit 1 (`UnicodeDecodeError`, `tools/events.py:7`) |
 | Score | `node audio/make_score.mjs` | exit 0, <1 s; rewrites tracked `audio/score.json` (identical bytes) |
 | Voices | `VOUT=out/stems/ node audio/voice.mjs --jobs 3` | exit 0, 478 s; 7 `out/stems/vox_*.wav`. README form without `VOUT` fails on Windows (`docs/GOTCHAS.md` section 2) |
 | Wordless voices | `node audio/voice_wordless.mjs` | exit 1, 47 s: `ENOENT ... 'C:\C:\Users\...\vox_wordless.wav.part'` (`audio/voice_wordless.mjs:46`, `.pathname` path). See below for the test-only shim |
 | Band | `node audio/band.mjs all` | exit 0, 753 s; 10 `out/stems/band_*.wav` + `out/band_mix.wav`; fills `cache/band/` |
 | Mix | `node --expose-gc audio/mix.mjs` | exit 0, 309 s without the wordless stem, 379 s with it; `out/soundtrack.wav` -14.05 LUFS integrated, true peak -1.15 dBTP; also `out/sfx_only.wav`, `out/stems_sfx/`, `out/mix_report.txt`, `out/cue_list.txt` |
-| Assemble | `FORCE=1 P tools/film.py --assemble --crf 16` | exit 0, 27 s with `FORCE=1` (only h5 was rendered, so `check` listed 40 missing shots): `dist/go.mp4` 10.8 MB = 108 video frames (h5 + 48 padded), AAC 118.666 s, 79 subtitle lines in `dist/go.en.srt`. Without `FORCE` it exits 1 while shots are missing (`tools/film.py:34`) |
-| Film QA | `P tools/pops.py dist/go.mp4` | exit 0, 1 s; `frames 108`, nothing flagged |
-| Full picture | `P tools/film.py --jobs 4` | [?] not run: 41 shots; first-run plate painting alone took 228 s for g3, so a full render was out of the time budget |
+| Assemble | `FORCE=1 $P tools/film.py --assemble --crf 16` (then again with `--out dist/preview.mp4`, which left `dist/go.mp4` unchanged by md5; `dist/go.en.srt` is rewritten either way, `tools/srt.py:12`) | exit 0, 27 s with `FORCE=1` (only h5 was rendered, so `check` listed 40 missing shots): `dist/go.mp4` 10.8 MB = 108 video frames (h5 + 48 padded), AAC 118.666 s, 79 subtitle lines in `dist/go.en.srt`. Without `FORCE` it exits 1 while shots are missing (`tools/film.py:34`) |
+| Film QA | `$P tools/pops.py dist/go.mp4` | exit 0, 1 s; `frames 108`, nothing flagged |
+| Full picture | `$P tools/film.py --jobs 4` | [?] not run: 41 shots; first-run plate painting alone took 228 s for g3, so a full render was out of the time budget |
 
 Test-only Windows shim for `voice_wordless.mjs` (not in the repo, does not change repo code): a module loaded with `node --import <shim>.mjs` that strips the leading `/` from `/C:/...` paths passed to `fs` (file kept outside the repo; 6 lines patching `fs.writeFileSync`, `openSync`, `renameSync`, `mkdirSync`, `existsSync`, `readFileSync`, `statSync`, `unlinkSync`). With it, `node --import file:///<abs path>/winpath-shim.mjs audio/voice_wordless.mjs` exited 0 in 45 s and wrote `out/stems/vox_wordless.wav`. Only a test aid: the clean fix is in code (`fileURLToPath`), which is out of scope for a docs change.
 
@@ -65,9 +65,9 @@ Test-only Windows shim for `voice_wordless.mjs` (not in the repo, does not chang
 
 ## Debugging
 
-- Draw one frame without the film finish: `P tools/still.py <id> <f> --raw`; crop at 1:1 with `--crop x,y[,w,h]`.
-- Compare many frames: `P tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` (exit 0, 19 s); any `id:frame` tokens work (`tools/look.py:1`).
-- A shot that will not import: `P -c "import shots.<id>"` from the repo root shows the traceback (`import shots.h5`: exit 0, 4 s); `tools/film.py` only prints the last 600 characters of stderr (`tools/film.py:31`).
+- Draw one frame without the film finish: `$P tools/still.py <id> <f> --raw`; crop at 1:1 with `--crop x,y[,w,h]`.
+- Compare many frames: `$P tools/look.py qa/look.jpg h5:10 h5:40 --cols 2` (exit 0, 19 s); any `id:frame` tokens work (`tools/look.py:1`).
+- A shot that will not import: `$P -c "import shots.<id>"` from the repo root shows the traceback (`import shots.h5`: exit 0, 4 s); `tools/film.py` only prints the last 600 characters of stderr (`tools/film.py:31`).
 - Stale picture after a code change: delete the shot's files in `cache/` or bump the version in the key (`docs/GOTCHAS.md` section 4).
 - Sound problems: read `out/mix_report.txt` and `out/cue_list.txt` written by `audio/mix.mjs`.
 

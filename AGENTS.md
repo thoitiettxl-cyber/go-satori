@@ -9,23 +9,23 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - Unofficial fan work, not endorsed by the rights holders (`README.md`); intended audience is not written anywhere [?]. Private GitHub repo `thoitiettxl-cyber/go-satori`, branch `main`, 2 commits.
 - State: the code is the finished film; there are no automated tests, no CI, no lint config. The author works on macOS; Windows needs the workarounds in `docs/DEVELOPMENT.md`.
 
-## 2. Essential commands (repo root; `P=.mm/env/bin/python`; on Windows also `export PYTHONUTF8=1`)
+## 2. Essential commands (repo root; `P=.mm/env/bin/python` (then call it as `$P`); on Windows also `export PYTHONUTF8=1`)
 
 | Purpose | Command | Verified |
 |---|---|---|
 | Env (macOS/Linux, README) | `micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo scipy pillow numba ffmpeg pysoundfile` | [?] no micromamba on test host |
 | Env (Windows) | `uv venv` + `uv pip install` + copy into `.mm/env/bin/` (exact lines: `docs/DEVELOPMENT.md`) | yes, exit 0 |
-| One still (fastest real render) | `P tools/still.py g3 60` -> `qa/g3/f0060.jpg` | yes, 242 s cold / 11 s cached |
-| One shot | `P tools/film.py --only h5 --jobs 4` (or `P tools/render.py h5 --jobs 4`) -> `out/h5.mkv` | yes, 151 s (film.py route) |
-| All shots | `P tools/film.py --jobs 4` | [?] not run (too long) |
-| Picture events for sound | `P tools/events.py` -> `out/events.json` | yes, 34 s (needs `PYTHONUTF8=1` on Windows) |
+| One still (fastest real render) | `$P tools/still.py g3 60` -> `qa/g3/f0060.jpg` | yes, 242 s cold / 11 s cached |
+| One shot | `$P tools/film.py --only h5 --jobs 4` (or `$P tools/render.py h5 --jobs 4`) -> `out/h5.mkv` | yes, 151 s (film.py route) |
+| All shots | `$P tools/film.py --jobs 4` | [?] not run (too long) |
+| Picture events for sound | `$P tools/events.py` -> `out/events.json` | yes, 34 s (needs `PYTHONUTF8=1` on Windows) |
 | Score | `node audio/make_score.mjs` (rewrites tracked `audio/score.json`) | yes, <1 s |
 | Voices | `node audio/voice.mjs --jobs 2` (Windows: `VOUT=out/stems/ node audio/voice.mjs --jobs 3`) | Windows form yes, 478 s; README form fails on Windows |
 | Wordless voices | `node audio/voice_wordless.mjs` | fails on Windows (`ENOENT C:\C:\...`); ran with a test-only shim, 45 s (`docs/DEVELOPMENT.md`) |
 | Band | `node audio/band.mjs all` | yes, 753 s |
 | Mix | `node --expose-gc audio/mix.mjs` -> `out/soundtrack.wav` | yes, 379 s, -14.05 LUFS |
-| Assemble | `P tools/film.py --assemble --crf 16` -> `dist/go.mp4` (`FORCE=1` if shots are missing) | yes with `FORCE=1` and only h5 rendered, 27 s |
-| Checks | `node audio/band.mjs check`, `node audio/sfx_lib.mjs list`, `P -m chars.goku_qa sheet`, `P tools/pops.py dist/go.mp4` | all yes |
+| Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | yes, both forms with only h5 rendered, 27 s each |
+| Checks | `node audio/band.mjs check`, `node audio/sfx_lib.mjs list`, `$P -m chars.goku_qa sheet`, `$P tools/pops.py dist/go.mp4` | all yes |
 | Test / lint | none exist | - |
 
 ## 3. Map
@@ -61,10 +61,10 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 
 ## 6. Definition of done
 
-1. `P -c "import film"` passes (timeline assert).
-2. For every changed shot: `P tools/still.py <id> <frames>` exits 0 and you looked at the images; for code meant to be visual no-ops, the md5 of the stills is unchanged.
-3. For a changed shot length or events: `P tools/events.py` exits 0 and reports 0 draft shots; `P tools/film.py --only <id>` exits 0 with the right frame count.
-4. For audio changes: the affected `node audio/...` step exits 0; `node audio/band.mjs check` and `node audio/make_score.mjs` show no new problems; `git diff --stat` shows only intended tracked files.
+1. `$P -c "import film"` passes (timeline assert).
+2. For every changed shot: `$P tools/still.py <id> <frames>` exits 0 and you looked at the images; for code meant to be visual no-ops, the md5 of the stills is unchanged.
+3. For a changed shot length or events: `$P tools/events.py` exits 0, reports 0 draft shots and prints no `kept last good events of <id>` line (that line means the shot's events failed to parse and old ones were reused, `tools/events.py:34-36`); `$P tools/film.py --only <id>` exits 0 with the right frame count.
+4. For audio changes: the affected `node audio/<script>.mjs` step exits 0; `node audio/band.mjs check` and `node audio/make_score.mjs` show no new problems; `git diff --stat` shows only intended tracked files.
 5. Docs updated per section 8. State in the PR what you could not run.
 
 ## 7. When you need X, read Y

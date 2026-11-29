@@ -1,7 +1,7 @@
 # Testing and verification
 
 Tags: no tag = run on 2026-11-29 in the worktree root (Windows 11, Git Bash, Python 3.12.12 in `.mm/env` built with `uv`, Node 24.13.0, ffmpeg N-121623) unless said otherwise. `[?]` = not run.
-`P` below means `.mm/env/bin/python` (see `docs/DEVELOPMENT.md` for how that env was built on Windows). Set `PYTHONUTF8=1` on Windows.
+`$P` below means `.mm/env/bin/python` (set `P=.mm/env/bin/python` once in the shell) (see `docs/DEVELOPMENT.md` for how that env was built on Windows). Set `PYTHONUTF8=1` on Windows.
 
 ## Strategy: there are no automated tests
 
@@ -13,18 +13,18 @@ Tags: no tag = run on 2026-11-29 in the worktree root (Windows 11, Git Bash, Pyt
 
 | What you changed | Check | Run result (2026-11-29) |
 |---|---|---|
-| Any shot / `db/` / `chars/` drawing | `P tools/still.py <id> <f> [f ...]` -> `qa/<id>/fNNNN.jpg`; `--sheet` or `--strip a:b:step` for motion; `--raw` skips finishing | `tools/still.py g3 60`: exit 0, 242 s cold cache, 11 s warm; `h5 --strip 20:26:2`: exit 0, 29 s; `h5 30 --raw --crop 100,100`: exit 0, 10 s |
-| A whole shot | `P tools/render.py <id> --jobs 4`, or `P tools/film.py --only <id> --jobs 4`; then `ffprobe -count_packets` must equal `film.LEN[id]` | `tools/film.py --only h5 --jobs 4`: exit 0, 151 s, `out/h5.mkv` 60 frames 1920x1080 yuv444p |
-| Goku lane (`chars/goku_*`) | `P -m chars.goku_qa sheet` (also `hands`) -> `qa/goku/<mode>.jpg` | `sheet`: exit 0, 36 s; `hands`: exit 0, 62 s. `small`: exit 1, `KeyError` (mode listed in the docstring but missing) |
-| Chibi family (`chars/chibi_*`) | `mkdir -p qa/chibi && P chars/chibi_test.py <mode>`; modes in the `if k == ...` chain of `chars/chibi_test.py` (`line`, `walk`, `dragon`, `parade`, `stick <who> <f>`, ...) | `line`: exit 0, 5 s; `stick goku 9`: exit 0, 6 s; writes nothing unless `qa/chibi/` exists (see `docs/GOTCHAS.md` section 3) |
-| Ki effects (`db/ki*`) | `mkdir -p qa/ki && P -m db.ki_qa <mode>` (modes in `db/ki_qa.py`, e.g. `aura`) | `aura`: exit 0, 26 s; same `qa/ki/` caveat |
-| `Shot.EVENTS` | `PYTHONUTF8=1 P tools/events.py` -> `out/events.json`; it prints shots with events, draft count, event total | exit 0, 34 s: 41 shots with events, 0 draft, 694 events. Without `PYTHONUTF8=1`: exit 1, `UnicodeDecodeError` |
+| Any shot / `db/` / `chars/` drawing | `$P tools/still.py <id> <f> [f ...]` -> `qa/<id>/fNNNN.jpg`; `--sheet` or `--strip a:b:step` for motion; `--raw` skips finishing | `tools/still.py g3 60`: exit 0, 242 s cold cache, 11 s warm; `h5 --strip 20:26:2`: exit 0, 29 s; `h5 30 --raw --crop 100,100`: exit 0, 10 s |
+| A whole shot | `$P tools/render.py <id> --jobs 4`, or `$P tools/film.py --only <id> --jobs 4`; then `ffprobe -count_packets` must equal `film.LEN[id]` | `tools/film.py --only h5 --jobs 4`: exit 0, 151 s, `out/h5.mkv` 60 frames 1920x1080 yuv444p |
+| Goku lane (`chars/goku_*`) | `$P -m chars.goku_qa sheet` (also `hands`) -> `qa/goku/<mode>.jpg` | `sheet`: exit 0, 36 s; `hands`: exit 0, 62 s. `small`: exit 1, `KeyError` (mode listed in the docstring but missing) |
+| Chibi family (`chars/chibi_*`) | `mkdir -p qa/chibi && $P chars/chibi_test.py <mode>`; modes in the `if k == ...` chain of `chars/chibi_test.py` (`line`, `walk`, `dragon`, `parade`, `stick <who> <f>`, ...) | `line`: exit 0, 5 s; `stick goku 9`: exit 0, 6 s; writes nothing unless `qa/chibi/` exists (see `docs/GOTCHAS.md` section 3) |
+| Ki effects (`db/ki*`) | `mkdir -p qa/ki && $P -m db.ki_qa <mode>` (modes in `db/ki_qa.py`, e.g. `aura`) | `aura`: exit 0, 26 s; same `qa/ki/` caveat |
+| `Shot.EVENTS` | `PYTHONUTF8=1 $P tools/events.py` -> `out/events.json`; it prints shots with events, draft count, event total | exit 0, 34 s: 41 shots with events, 0 draft, 694 events. Without `PYTHONUTF8=1`: exit 1, `UnicodeDecodeError` |
 | Score (`audio/make_score.mjs`) | `node audio/make_score.mjs`; read the `!!` lines and `problems N`; then `git diff --stat audio/score.json` | exit 0, <1 s, `problems 5`, file byte-identical to HEAD |
 | Band harmony vs score | `node audio/band.mjs check` (prints non-chord tones longer than 0.34 s) | exit 0, 1 s, "60 non-chord tones longer than 0.34 s" (a report, not a failure) |
 | Effects library | `node audio/sfx_lib.mjs list` (names + level + description); `node audio/sfx_lib.mjs one NAME out.wav '{"seed":2}'` to audition | `list`: exit 0, 274 effects. `one star_ignite out/x.wav '{"seed":2}'`: exit 0, <1 s |
 | Effects measurement | `node audio/sfx_measure.mjs [--csv out/sfx_measure.csv] [--only a,b]` | `--only star_ignite,glass_dark --csv out/sfx_measure.csv`: exit 0, 2 s |
 | Spectrogram of a window | `mkdir -p qa/sfx && node audio/sfx_spec.mjs out/sfx_only.wav qa/sfx/x.png c4:796:900` (needs `out/sfx_only.wav` from the mix) | `... h5:2740:2800`: exit 0, 1 s, PNG written |
-| Finished film | `P tools/pops.py dist/go.mp4` (one-frame flashes, frozen runs, near-black/white frames); `P tools/look.py out.jpg --film 24` | `pops.py`: exit 0 on the h5-only `dist/go.mp4` (108 frames, nothing flagged). `look.py qa/look.jpg h5:10 h5:40 --cols 2`: exit 0, 19 s; `look.py --film` [?] |
+| Finished film | `$P tools/pops.py dist/go.mp4` (one-frame flashes, frozen runs, near-black/white frames); `$P tools/look.py out.jpg --film 24` | `pops.py`: exit 0 on the h5-only `dist/go.mp4` (108 frames, nothing flagged). `look.py qa/look.jpg h5:10 h5:40 --cols 2`: exit 0, 19 s; `look.py --film` [?] |
 
 ## Adding a check
 

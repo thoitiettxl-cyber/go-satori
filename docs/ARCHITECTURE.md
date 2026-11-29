@@ -89,8 +89,8 @@ Syntax is read from each script's header or argument parser. Which forms were ac
 | `python tools/look.py out.jpg id:f ... [--w] [--cols]` / `--film N` | contact sheet | `tools/look.py:1-2` |
 | `python tools/pops.py <video>` | flash / freeze / black-frame report | `tools/pops.py:1` |
 | `tools/sheet.sh`, `tools/rough.sh` | zsh + ffmpeg QA sheet and rough cut | `tools/sheet.sh:1`, `tools/rough.sh:1` |
-| `node audio/band.mjs all|stem NAME|mix|check [--only] [--bars b0 b1] [--out dir]` | CLI | `audio/band.mjs:2-3` |
+| `node audio/band.mjs all\|stem NAME\|mix\|check [--only] [--bars b0 b1] [--out dir]` | CLI | `audio/band.mjs:2-3` |
 | `node audio/voice.mjs [--jobs N] [--only lead,double,harm,kids,choir,whisper,scream]`, env `VOUT`, `VL` | CLI | `audio/voice.mjs:1,44,86,88` |
-| `node --expose-gc audio/mix.mjs [--solo sfx|band|vox] [--nosfx] [--out f] [--raw] [--sfx dB] [--unsafe] [--wide ...]` | CLI | `audio/mix.mjs:1` |
-| `node audio/sfx_lib.mjs list | demo [a,b] | one NAME out.wav '{json}'` | effect audition | `audio/sfx_lib.mjs:1-4` |
+| `node --expose-gc audio/mix.mjs [--solo sfx\|band\|vox] [--nosfx] [--out f] [--raw] [--sfx dB] [--unsafe] [--wide ...]` | CLI | `audio/mix.mjs:1` |
+| `node audio/sfx_lib.mjs list \| demo [a,b] \| one NAME out.wav '{json}'` | effect audition | `audio/sfx_lib.mjs:1-4` |
 | Output `dist/go.mp4` | 1920x1080, 24 fps, H.264 high, AAC 320k, soft English subtitle | `tools/film.py:3,36-39` |
