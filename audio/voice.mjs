@@ -1,5 +1,5 @@
 // voice.mjs : every singer of the film.   node audio/voice.mjs [--jobs 2] [--only lead,choir3,...]   -> out/stems/vox_{lead,double,harm,kids,choir,whisper,scream}.wav (48 kHz float stereo, 116.667 s) + out/vocal_dry.wav
-import fs from 'node:fs'; import os from 'node:os';
+import fs from 'node:fs'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { SR, writeWav, readWav, db, todb, rng, midi, clamp, smooth } from './voice_dsp.mjs';
 import { sing } from './voice_engine.mjs'; import { buildLine, E8 } from './voice_perf.mjs'; import { BODY, LINE, ACT, KIDS, CHOIR, KST, CST, GAIN, TIGHT, SHORT, LOCK, CX } from './voice_style.mjs'; import { scream, SCREAMERS } from './voice_scream.mjs'; import * as fx from './voice_fx.mjs';
@@ -85,7 +85,7 @@ else if (process.argv[1] && process.argv[1].endsWith('voice.mjs')) {
   try { os.setPriority(0, 10); } catch {}
   const t0 = Date.now(), ar = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; }, jobs = Math.min(3, +(ar('--jobs') || 2)), stems = (ar('--only') || Object.keys(GROUP).join(',')).split(','), keys = stems.flatMap(s => GROUP[s]), R = {}; let next = 0, done = 0;
   await new Promise((res, rej) => { for (let w = 0; w < Math.min(jobs, keys.length); w++) { const W = new Worker(new URL(import.meta.url)); W.on('error', rej); W.on('message', m => { if (m.k.startsWith('kid')) { const k = KIDS[+m.k.slice(3)]; fold(R, 'kid', m.y, k.pan); } else if (m.k.startsWith('cho')) fold(R, 'cho', m.y, CHOIR[+m.k.slice(3)].pan); else R[m.k] = m.y; done++; if (next < keys.length) W.postMessage(keys[next++]); else W.postMessage(null); if (done === keys.length) res(); }); W.postMessage(keys[next++]); } });
-  console.log('voices', ((Date.now() - t0) / 1000).toFixed(1), 's'); const S = mixStems(R), dir = process.env.VOUT || new URL('../out/stems/', import.meta.url).pathname; fs.mkdirSync(dir, { recursive: true });
+  console.log('voices', ((Date.now() - t0) / 1000).toFixed(1), 's'); const S = mixStems(R), dir = process.env.VOUT || fileURLToPath(new URL('../out/stems/', import.meta.url)); fs.mkdirSync(dir, { recursive: true });
   for (const k in S) { if (k[0] === '_') continue; let pk = 0, bad = 0; for (const c of S[k]) for (const v of c) { if (!Number.isFinite(v)) bad++; pk = Math.max(pk, Math.abs(v)); } fx.limit(S[k], .95); const f = dir + 'vox_' + k + '.wav'; writeWav(f + '.part', S[k]); fs.renameSync(f + '.part', f); console.log('vox_' + k, 'peak', todb(pk).toFixed(1), 'dB', bad ? 'BAD ' + bad : ''); }
-  if (S._dry && !process.env.VOUT) writeWav(new URL('../out/vocal_dry.wav', import.meta.url).pathname, [S._dry], { float: false }); console.log('total', ((Date.now() - t0) / 1000).toFixed(1), 's');
+  if (S._dry && !process.env.VOUT) writeWav(fileURLToPath(new URL('../out/vocal_dry.wav', import.meta.url)), [S._dry], { float: false }); console.log('total', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }

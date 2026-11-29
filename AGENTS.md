@@ -9,19 +9,19 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - Unofficial fan work, not endorsed by the rights holders (`README.md`); intended audience is not written anywhere [?]. Private GitHub repo `thoitiettxl-cyber/go-satori`, branch `main`, 2 commits.
 - State: the code is the finished film; there are no automated tests, no CI, no lint config. The author works on macOS; Windows needs the workarounds in `docs/DEVELOPMENT.md`.
 
-## 2. Essential commands (repo root; `P=.mm/env/bin/python` (then call it as `$P`); on Windows also `export PYTHONUTF8=1`)
+## 2. Essential commands (repo root; `P=.mm/env/bin/python` on macOS/Linux, `P=.mm/env/Scripts/python.exe` on a Windows uv venv; call it as `$P`)
 
 | Purpose | Command | Verified |
 |---|---|---|
 | Env (macOS/Linux, README) | `micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo scipy pillow numba ffmpeg pysoundfile` | [?] no micromamba on test host |
-| Env (Windows) | `uv venv` + `uv pip install` + copy into `.mm/env/bin/` (exact lines: `docs/DEVELOPMENT.md`) | yes, exit 0 |
+| Env (Windows) | `uv venv --python 3.12 .mm/env` + `uv pip install` (exact lines: `docs/DEVELOPMENT.md`); ffmpeg/ffprobe from `PATH` | yes, exit 0 |
 | One still (fastest real render) | `$P tools/still.py g3 60` -> `qa/g3/f0060.jpg` | yes, 242 s cold / 11 s cached |
 | One shot | `$P tools/film.py --only h5 --jobs 4` (or `$P tools/render.py h5 --jobs 4`) -> `out/h5.mkv` | yes, 151 s (film.py route) |
 | All shots | `$P tools/film.py --jobs 4` | [?] not run (too long) |
-| Picture events for sound | `$P tools/events.py` -> `out/events.json` | yes, 34 s (needs `PYTHONUTF8=1` on Windows) |
+| Picture events for sound | `$P tools/events.py` -> `out/events.json` | yes, 19-34 s (no env var needed since the UTF-8 fix) |
 | Score | `node audio/make_score.mjs` (rewrites tracked `audio/score.json`) | yes, <1 s |
-| Voices | `node audio/voice.mjs --jobs 2` (Windows: `VOUT=out/stems/ node audio/voice.mjs --jobs 3`) | Windows form yes, 478 s; README form fails on Windows |
-| Wordless voices | `node audio/voice_wordless.mjs` | fails on Windows (`ENOENT C:\C:\...`); ran with a test-only shim, 45 s (`docs/DEVELOPMENT.md`) |
+| Voices | `node audio/voice.mjs --jobs 2` | yes on Windows, 587 s (`--jobs 3`: 478 s) |
+| Wordless voices | `node audio/voice_wordless.mjs` | yes, 43 s |
 | Band | `node audio/band.mjs all` | yes, 753 s |
 | Mix | `node --expose-gc audio/mix.mjs` -> `out/soundtrack.wav` | yes, 379 s, -14.05 LUFS |
 | Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | `FORCE=1` forms yes (only h5 rendered, 27 s each). Standard form without `FORCE` [?]: it needs all 41 `out/<id>.mkv`; with h5 only it exits 1 by design |
@@ -37,7 +37,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `sheet.sh`, `rough.sh`.
 - `audio/`: `make_score.mjs` -> `score.json`; `voice*.mjs`; `band.mjs` + `band_arr.mjs` + `inst_*.mjs`; `sfx_*.mjs` + `cues.mjs`; `mix.mjs`. `audio/v1/`, `voice_tract_v1.mjs` = legacy.
 - `cache/` plates, `out/` shot videos + stems, `qa/` stills, `dist/` final: all git-ignored except `.gitkeep`.
-- `.mm/env/`: the Python + ffmpeg env the tools call by path (git-ignored).
+- `.mm/env/`: the Python + ffmpeg env (git-ignored). Tools use `.mm/env/bin/{python,ffmpeg,ffprobe}` when present, else the running Python and `ffmpeg`/`ffprobe` on `PATH` (`tools/film.py:7-8`).
 
 ## 4. Mandatory conventions
 
@@ -55,7 +55,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - Do not push to `main`; work on a branch and open a PR.
 - Deleting `cache/` is safe but slow [S]: plates are rebuilt on first use (g3 setup took 228 s cold vs 1.2 s cached).
 - `node audio/make_score.mjs`, `node audio/cues.mjs`, `node audio/voice_fit.mjs` rewrite TRACKED files (`audio/score.json`, `audio/events_draft.json`, `audio/voice_vowels.mjs`; the first two ran and were identical, `voice_fit` not run [?]). Run `git diff --ignore-cr-at-eol --stat` after them.
-- `docs/` and most of `tools/` are git-ignored (`.gitignore:11,16-25`): force-add docs (`git add -f`); a new tool needs an allow-list line (ask first).
+- Most of `tools/` is git-ignored (`.gitignore:15-24`): a new tool needs an allow-list line (ask first). `docs/` and `.agents/` are tracked normally.
 - Editing the cast or timeline touches hard-coded frames, cached plates, seeds and the cue sheet: read `docs/GOTCHAS.md` section 5 first.
 - `tools/render.py --range` overwrites `out/<id>.mkv` with a partial clip unless `--out` is given.
 
@@ -79,7 +79,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Traps, Windows issues, stale caches, why edited films degrade | `docs/GOTCHAS.md` |
 | Step-by-step recipes (fix a shot, new character, re-time, sound, deps) | `docs/TASKS.md` |
 | Terms (shot id, local frame, plate, lane, cue, stem) | `docs/DOMAIN.md` |
-| Skills for brief -> shots, characters, camera, fights, sound, render + QA | `skills/<name>/SKILL.md` [?] added by a separate PR, not present yet |
+| Skills for brief -> shots, characters, camera, fights, sound, render + QA | `.agents/skills/<name>/SKILL.md` [?] added by a separate PR, not present yet |
 | How these docs were verified | `docs/HARNESS-REPORT.md` |
 | Build order as the author wrote it | `README.md` |
 
