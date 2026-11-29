@@ -19,7 +19,7 @@ import math
 import numpy as np
 from . import W, H
 
-VIEWS = dict(goku=dict(bare=[('chars/d2/goku_bare34.py', 40.), ('chars/d2/goku_bareside.py', 90.)]))
+VIEWS = dict(goku=dict(bare=[('chars/d2/goku_bare34.py', 40.)]))
 _P = {}
 
 
@@ -52,7 +52,10 @@ def layer(F, cam, f, pal, light):
     sk = F.sk; y = yaw(sk, cam); path, mirror = pick(views, y); pp = puppet(path); S = pp.S
     pts = hero3_points(F, cam, f)
     pel = np.asarray(pts['pelvis'], float); hpx = float(cam.scale(sk.pel)) * sk.H                       # px height of the figure at its pelvis
-    if mirror: pts = {k: (2 * pel[0] - x, yy) for k, (x, yy) in pts.items()}
+    if mirror:                                                              # a reflection swaps anatomy: feed the right-facing spec its own L/R back
+        pts = {k: (2 * pel[0] - x, yy) for k, (x, yy) in pts.items()}
+        for a in ('sh', 'el', 'wr', 'hp', 'kn', 'an'):
+            if a + 'L' in pts and a + 'R' in pts: pts[a + 'L'], pts[a + 'R'] = pts[a + 'R'], pts[a + 'L']
     k_px = hpx / S.HEIGHT_3D if hasattr(S, 'HEIGHT_3D') else hpx / pp.height                            # px per spec unit
     m = {b: pts[j] for b, j in S.HERO3.items() if j in pts}; pose = pp.fit(m, scale=True, unit=k_px)
     pr = np.asarray(S.BONES['pelvis'][1], float); at = pel - (pr - pp.feet) * k_px                     # the spec's pelvis joint on the projected pelvis
@@ -62,7 +65,8 @@ def layer(F, cam, f, pal, light):
         (lift if z(sk.wr[q]) < zc - .02 * sk.H else sink).append('arm' + q)
         (lift if z(sk.an[q]) < zc - .02 * sk.H else sink).append('leg' + q)
     if mirror: lift = [g[:-1] + {'L': 'R', 'R': 'L'}[g[-1]] for g in lift]; sink = [g[:-1] + {'L': 'R', 'R': 'L'}[g[-1]] for g in sink]
-    l3 = np.asarray(light, float); ls = np.array([cam.R[0] @ l3, cam.R[1] @ l3]); ls = ls if np.linalg.norm(ls) > 1e-3 else None
+    l3 = np.asarray(light, float); ls = np.array([l3[0], -l3[1]])                       # hero3 light is camera-space x right / y up; the puppet's screen y is down
+    ls = ls if np.linalg.norm(ls) > 1e-3 else None
     if ls is not None and mirror: ls = ls * (-1, 1)
     tint = (pal.mul, pal.shmul, pal.litmul) if pal is not None else None; ink = getattr(pal, 'ink', None)
     ink = '#%02x%02x%02x' % tuple(int(np.clip(c, 0, 1) * 255 + .5) for c in ink[:3]) if ink is not None and not isinstance(ink, str) else ink

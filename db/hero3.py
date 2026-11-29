@@ -128,6 +128,13 @@ class Fig:
         D = Draw(self, cam, B, px, pal, light, key, weight, expr, head_fn, head, self.seed if seed is None else seed, fx, ink_only, rim, lines, shadow); out = D.run(); self._last = D; self._cam = cam
         if out is None: self._roi = (np.zeros((1, 1, 4), f32), (0, 0, 1, 1)); return np.zeros((cam.h, cam.w, 4), f32) if layer else self._roi
         img, box = out; self._roi = (img, box)
+        if style.d2():                                                                  # style 'd2' (opt-in): the 2-D model-sheet puppet posed by this skeleton (db/d2fig.py)
+            from . import d2fig
+            L2 = d2fig.layer(self, cam, f, pal, light)
+            if L2 is not None:
+                self._roi = (L2, (0, 0, cam.w, cam.h))
+                if not layer: return L2, (0, 0, cam.w, cam.h)
+                return L2
         if not layer: return img, box
         L = np.zeros((cam.h, cam.w, 4), f32); paste(L, img, box[0], box[1]); return L
 
