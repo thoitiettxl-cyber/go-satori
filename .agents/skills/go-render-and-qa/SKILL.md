@@ -9,7 +9,7 @@ description: Render, assemble and prove the quality of a go-satori film - exact 
 | step | command | measured on this machine (12 cores) |
 |---|---|---|
 | env | `uv sync` | about 10 s (numpy, opencv-python-headless, pycairo, scipy, pillow, numba, soundfile) |
-| stills | `uv run python tools/still.py <id> 0 10 20 30 --sheet --out qa/<id>` | setup 1.7-38 s (numba/plates cold), 15-25 s per frame, 85 s for the very first frame of a session |
+| stills | `uv run python tools/still.py <id> 0 10 20 30 --sheet --out qa/<id>` | setup 1.7-38 s (numba/plates cold), 15-25 s per frame; the very first frame of a session 85-182 s (numba compile + sky panorama) |
 | probe | `uv run python .agents/skills/go-render-and-qa/scripts/qa.py probe <id> [frames]` | same cost as stills; writes `qa/probe_<id>/probe_sheet.jpg`, `probe.json` |
 | one shot | `uv run python tools/render.py <id> --jobs 8` → `out/<id>.mkv` | 80 frames: d2 443 s, g1 347 s, g4 367 s, g7 442 s, duel template 317 s |
 | events | `uv run python tools/events.py` → `out/events.json` | 1-35 s |
@@ -34,6 +34,7 @@ The reference band `.agents/skills/go-render-and-qa/reference/original_fight.jso
 | edges (Canny density) | ink line density, the cel look | 0.070 - 0.192 |
 | motion (median abs frame diff) | how alive the frames are (camera + action) | 5.76 - 40.6 |
 
+Saturation fails first on wide, high shots where the grey ring floor fills the frame (the second cold-start test: 0.23-0.27 against a minimum of 0.288). Fix the framing first: more sky and figure, less floor, camera height under about 2.5 m at 6-8 m distance. A last resort is the grade, `finish['sat']`, which scales chroma around luma (`db/comp.py:232`). The test agent measured 1.0 → 0.217, 1.3 → 0.268, 1.5 → 0.298 on one wide frame; the original uses 0.92-1.04 (`shots/e4.py:21`, `shots/b2.py:94`), so treat anything above about 1.15 as a framing problem.
 Motion is the **median** over all frames. Shots drawn on twos with a still camera score about half of the same shot on ones. The original keeps its camera moving on every frame even in calm shots, so a calm shot should drift or push the camera on ones rather than hold.
 A film **passes** only if `qa.py film --mp4` prints PASS for every gate (the exit code is 0):
 1. **complete**: every shot in `film.py` rendered with exactly `n` frames.

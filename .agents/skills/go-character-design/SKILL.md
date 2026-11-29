@@ -53,6 +53,7 @@ K = Fig('krillin', seed=13); L = K.draw(cam, f, head_fn=krillin_head, expr=dict(
 - A truly new face: copy the FRIENDS pattern (`chars/friends.py:104-149`: a design dict, an expression dict, `FHead.of` + `Face(...)`, then `base() features() contour()`). That is about 100 lines per character. Budget a probe sheet at three sizes.
 
 ## 4. Reference first (allowed by the owner), then draw in code
+For the general skill of looking at a reference image and redrawing it well in code (faces, hair, folds), see `.agents/skills/go-draw-from-reference/SKILL.md`. It is coming in PR #2 and is not merged yet. This section covers only the model-sheet step for a fighter.
 If you do not know how a character or outfit should look, generate a model sheet and match it **in code**. Never paste or trace the bitmap into frames.
 ```bash
 uv run --no-project python C:/Users/Administrator/.agents/skills/image-gen/gen-image.py "Character model sheet, 1990s Dragon Ball Z TV anime cel style: <who>, <hair>, <outfit with colours>. Turnaround front, three-quarter, side, back, full body, fighting stance, flat colours with one shadow tone, clean black ink outlines, plain light grey background, colour swatches row at the bottom." --out <abs>/films/<name>/refs/<char>_sheet.png

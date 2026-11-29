@@ -33,7 +33,7 @@ AK = [(0, 'guard', 'io'), (6, 'guard', 'in'), (8, 'lunge', 'out'), (9, 'punch_wi
 BK = [(0, 'stance_vegeta', 'io'), (8, 'guard', 'in'), (10, 'block_high', 'hold'), (13, 'block_high', 'io'), (16, 'kick_wind', 'in'), (20, 'kick', 'hold'),
       (23, 'kick', 'io'), (26, 'guard', 'io'), (30, 'hit_up', 'hold'), (33, 'hit_up', 'out'), (38, 'thrown', 'io'), (45, 'tumble', 'in'), (46, 'land', 'hold'),
       (52, 'land', 'io'), (60, 'stagger', 'io'), (66, 'guard', 'io'), (70, 'power', 'io'), (79, 'power', 'hold')]
-AX = [(0, -1.45, 'io'), (6, -1.45, 'in'), (9, -.62, 'out'), (16, -.62, 'io'), (26, -.55, 'io'), (30, -.50, 'hold'), (40, -.70, 'io'), (79, -.80, 'io')]
+AX = [(0, -1.45, 'io'), (6, -1.45, 'in'), (9, -.62, 'out'), (16, -.62, 'io'), (19, -.66, 'out'), (21, -.88, 'io'), (26, -.55, 'io'), (30, -.50, 'hold'), (40, -.70, 'io'), (79, -.80, 'io')]
 BX = [(0, .95, 'io'), (10, .62, 'hold'), (13, .70, 'io'), (26, .62, 'io'), (30, .55, 'hold'), (33, .70, 'out'), (46, 3.10, 'hold'), (52, 3.0, 'io'), (79, 2.7, 'io')]
 BZ = [(0, 0., 'hold'), (32, 0., 'in'), (38, .85, 'out'), (46, 0., 'hold')]                   # the arc of the throw (metres above the ring)
 SHAKE = [(8, 6), (10, 14), (20, 9), (30, 34), (46, 18), (70, 8)]                         # (frame, px): blocks 8-14, hits 16-30, the big one 34-42 (g1.py:86, d2.py:128)

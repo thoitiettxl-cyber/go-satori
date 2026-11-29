@@ -21,6 +21,7 @@ Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 fra
 | **shake** | a decaying Lissajous term per impact: 8-14 px blocks, 16-30 px hits, 34-42 px the big one, τ≈2 | `shots/g1.py:86-90`, `shots/d2.py:128-132` |
 | **follow-through** | after a blow, hands/head/tail keep moving and settle, `a = exp(-k/6.5)` | `shots/g1.py:57-72` `loose()`, `tail()` |
 | **stillness before the big one** | hold everything a beat or more before the decisive blow (g1 frames 4-15); silence in the sound | `shots/g1.py:1-2,127` |
+| **evasion** | a duck or slip must also step back (0.2-0.3 m on the root track, 1-2 frames before the strike) or the kick seems to graze | template AX 19-26 |
 | **camera** | orbit fast between beats, slow on them; tighten at the hit (2.2 m), open between (4-6 m) | `shots/g4.py:38-43`, `shots/g1.py:94-104` |
 
 ## 2. Authoring poses
@@ -38,6 +39,7 @@ Start from `.agents/skills/go-fight-choreography/templates/duel_shot.py`: 80 fra
   | right hand, upward | `fly_punch` |
   | right leg | `kick kick_side kick_spin knee axe_up air_kick` (wind-up: `kick_wind`; `punch_wind` draws the right hand back) |
 - Height difference: `hit()` can shift the hitter by at most 0.16·H (`db/h3_pose.py:170-181`). Against a much taller fighter (Piccolo 2.12 m vs Goku 1.76 m), an uppercut to the chin needs a jump: key the hitter's z with a `track()` that lifts it 0.3-0.6 m into the contact.
+- `swung` is the pose of the one **being swung** (flat, prone, as in d2's tail swing), not of the thrower. A thrower uses `shove`, or `grab` followed by `punch_follow`.
 - Lying down: in `lie` (and `fall` at the end) the pelvis sits about `hipz·H` above the root, so the body floats. Lower the figure's z by about `-hipz·H` (≈ -1.1 m for Piccolo, -0.9 m for Goku), or use `pivot='pelvis'` with the pelvis height you want. A cape still goes through the floor: point the cloth's down-vector backwards through `Fig._fx['down']`, or frame the cape out.
 
 ## 3. Shot recipe (what the template does, in order, inside `frame(f)`)

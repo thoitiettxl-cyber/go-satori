@@ -39,6 +39,7 @@ Seen in `.agents/skills/go-fight-choreography/templates/duel_shot.py`, which ren
 - Distance tells the hit: tight 2.15-2.3 m at the contact, 4-6 m between hits (g1 `d` keys).
 - Roll ±.02-.20 rad for energy: `roll = .10*sin(f*.085+.5)` (g4), `.20*sin((f-20)*.17)` (g1).
 - Shake: a sum of decaying Lissajous, one term per impact. `a += [sin(k*2.7+t0), cos(k*2.2+t0)] * amp * exp(-k/2.2)` (`shots/g1.py:86-90`). Amplitudes: blocks/grazes 8-14 px, hits 16-30 px, the biggest blow 34-42 px, τ ≈ 2 frames. The 2-D alternative is `ki_stage.shaken(img, *kick(f, [(frame, size)], amp, decay))` (`db/ki_stage.py:30-41`).
+- A high, far camera (9-10 m away, 4 m up) shows mostly floor and reads empty. Wides that worked in the tests: 6-8 m away, eye 0.9-2.4 m above the ring, focal 1500.
 - Framing: two fighters full figure in a wide; the contact point near the frame centre at the hit; fighters ≥ 200 px tall whenever a face must read (go-character-design). Keep a figure clear of the frame edge unless it exits on purpose (`qa.py probe` reports `touches_edge`).
 
 ## 5. Effects (pure functions of f, premultiplied RGBA layers; `img = ki.put(img, layer)`, light `img = ki.add(img, light)`)
