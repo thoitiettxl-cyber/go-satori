@@ -180,4 +180,4 @@ Nội dung `allow.txt` (mỗi dòng một tên): `thoitiettxl-cyber/go-satori ou
 
 ## 8. PR
 
-PR_URL
+https://github.com/thoitiettxl-cyber/go-satori/pull/1 (nhánh `thoitiettxl-cyber/docs-harness` -> `main`). Repo không có CI nên không có check nào; trạng thái review xem ở PR.
