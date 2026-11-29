@@ -7,7 +7,7 @@ description: Redraw a character, creature or prop in code from a reference image
 
 The loop: **reference → read it (grid, palette) → write a 2-D cel spec by hand → render → score (S1-S6) → blind judge (S7) → fix the judge's defects → repeat until the bars pass.** Animated use: the same spec is a cutout puppet whose bones follow any `db.hero3` pose (approach C: the 3-D rig places, the 2-D drawing keeps the model-sheet shapes).
 
-Everything runs from the repo root. `P=.mm/env/bin/python`, and on Windows `export PYTHONUTF8=1`. All commands below were run on 2026-11-29 and exit 0.
+Everything runs from the repo root. `P=.mm/env/bin/python` (a Windows uv env may also have `.mm/env/Scripts/python.exe`; either works), and on Windows `export PYTHONUTF8=1`. All commands below were run on 2026-11-29 and exit 0. `front.jpg` stands for your reference's file name (e.g. `view34.jpg`); the 3/4 worked example is `chars/d2/creature.py`.
 
 ## Rules (the project premise, README.md)
 
@@ -35,7 +35,7 @@ $P tools/ref_look.py palette refs/<subject>/front.jpg --out qa/ref_look/<subject
 $P tools/ref_look.py selftest refs/<subject>/front.jpg                              # S1 self / mirror / ellipse: the bar (.45) must sit above the ellipse
 ```
 
-Look at `grid.jpg` (≤1000 px). For small parts (head, hands) crop it larger before reading points, e.g. a ~0.3-wide crop around the head. Compute units from the crop: x = x0 + px / (crop px per unit). Write down per part: outline points, corner points (tips), shadow shapes, highlight slivers, inner lines.
+Look at `grid.jpg`: the reference scaled so its height is 1000 px at most, so **1 grid px = 0.001 unit** when the reference is ≥1000 px tall (lines every 0.05, labels every 0.1). For small parts (head, hands) crop it larger before reading points, e.g. a ~0.3-wide crop around the head: x = x0 + px / (1000 × zoom), y = y0 + py / (1000 × zoom), where x0, y0 are the crop's top-left in units and zoom = crop display px / grid px. Check one known grid line in the crop to confirm the factor. Write down per part: outline points, corner points (tips), shadow shapes, highlight slivers, inner lines.
 
 ## Step 2. Write the spec `chars/d2/<subject>.py`
 
@@ -44,7 +44,9 @@ Format and drawing rules are in the `db/sheet2d.py` docstring; copy `chars/d2/fi
 - `REF`, `PAL = region -> (base, shadow[, highlight])` (take hexes from palette.json, push shadows a bit cooler/darker), `LIGHT` (direction the light comes from), `FEET`, `HEIGHT`.
 - `BONES = name -> (parent, joint)`: pelvis root, chest, head, upper/fore arm, hand, thigh, shin, foot (a creature: body, head, tail segments, wings...).
 - `PARTS` back to front. Per part: `p` outline, `k` corners (`'all'` = polygon, a list = sharp tips with smooth curves between), `sh` auto shadow depth, `shp` designed shadow shapes (`shk='all'` for hard polygons), `hi` highlight slivers, `lines` inner strokes (`lw` width, `lk='all'` keeps zigzag tips), `ink=0` to skip the part's own outline.
-- Helpers: `mx(P, c)` mirror about a centre line (measure the centre PER PAIR: legs and arms are rarely symmetric about the same x), `db.sheet2d.spiky(c, tips, depth, lean)` for hair, flames, fur, leaves.
+- Helpers: `mx(P, c)` mirror about a centre line (measure the centre PER PAIR: legs and arms are rarely symmetric about the same x), `db.sheet2d.spiky(c, tips, depth, lean)` for hair, flames, fur, leaves, `db.sheet2d.ell(c, rx, ry, rot)` for eyes, pupils, spots, toes.
+- Creatures: wings = a bone part (thick, `k` corners at the knuckles and tips) drawn AFTER separate membrane parts (cream, scalloped edge, `k` at the rib tips); a thigh or haunch is its own rounded part drawn over the body so no seam crosses the belly; skip part outlines (`ink=0`) between two fills that should read as one mass (green/cream seams) and add a short `lines` stroke only where the reference has one.
+- Line weight: the defaults are OUT .0046 / INNER .0019 of the figure height. Chunky mascot / chibi styles want `OUT = .008` or so in the spec (creature judge round 2: the default read as thin).
 - The whole silhouette gets one thick outer contour (round joins, heavier on the shadow side); part outlines are thin. Do not ink parts that should merge (bangs on hair: `ink=0` + a `lines` stroke along the tips).
 - `POSES` (name -> {bone: (deg[, scale])}) and `HERO3 = {bone: hero3 joint}` if it will be animated (joints: pelvis chest neck head shL elL wrL hpL knL anL and R; on a front view the character's right is the viewer's left).
 
@@ -55,6 +57,8 @@ $P tools/ref_look.py draw chars/d2/<subject>.py --out qa/ref_look/<subject> --na
 $P tools/ref_look.py score refs/<subject>/front.jpg qa/ref_look/<subject>/v1.png
 $P tools/ref_look.py overlay refs/<subject>/front.jpg qa/ref_look/<subject>/v1.png        # faded reference + render silhouette (red) + render ink (blue)
 ```
+
+`draw` writes `<name>.png` (paper card, 1080 px tall, the reference's aspect) and `<name>_a.png` (alpha). To look at a render, crop/downscale it to ≤1000 px first (e.g. `$P -c "import cv2;im=cv2.imread('qa/ref_look/<s>/v1.png');cv2.imwrite('C:/Users/Administrator/tmp/v1s.jpg',cv2.resize(im,None,fx=.6,fy=.6))"`) or use `overlay`, which is already ≤1000 px.
 
 Bars (fixed before the first render; do not move them after seeing data without writing down why):
 
@@ -85,7 +89,9 @@ It writes `panel.jpg` (reference | 1 | 2, order from the seeded coin) and the ke
 > 1. ... (at least 10)
 > Keep it under 400 words.
 
-Only after the answer, open the key file to map 1/2 to files. Without a sub-agent (no tool), the owner can judge the same panel.
+Only after the answer, open the key file to map 1/2 to files. Judges are noisy (the same v4 scored 6 in one round and 5.5 in the next): compare within a round, and count a version as better only when it is CHOSEN.
+
+No sub-agent available (you are one, or the tool is missing): do not judge your own panel as S7. Stop when S1-S6 pass and two consecutive versions fix the defects you can see on the overlay, report S7 as "not run", and leave `panel.jpg` + the key for the parent or the owner.
 
 ## Step 5. Iterate
 
@@ -101,6 +107,8 @@ Fix the top 3-6 defects, render `v2`, `v3` ..., re-score, re-judge the new versi
 | outline grey / uniform | near-black INK (default), one thick outer contour; keep part outlines thin |
 
 ## Step 6. Poses and animation (approach C)
+
+Pose angles are degrees about the bone's joint, relative to the parent, **positive = clockwise on screen** (y is down): an arm hanging on the viewer's left swings outward and up with +, the viewer's-right arm with -. A second number scales the bone (foreshortening).
 
 ```bash
 $P tools/ref_look.py draw chars/d2/<subject>.py --out qa/ref_look/<subject> --name pose_guard --posename guard     # spec POSES

@@ -14,7 +14,8 @@ Spec module (plain Python, coordinates in units of the reference image HEIGHT: x
            lines [open inner strokes], lw their width in inner widths (1.1; ~2.5 for a heavy upper eyelid), lk 'all' = lines are polylines (zigzags keep their tips), ink 1 = draw the part's own outline at the inner width (0 = no outline, e.g. a fill that merges))
   FEET   (x, y) ground point of the rest pose (where `at` is placed); HEIGHT figure height in the same units (for line widths)
   OUT, INNER, INK  optional: outer / inner line width as a fraction of the figure height (defaults below; chunky mascot styles want OUT ~.008), ink colour
-Pose: bone -> (degrees,) or (degrees, scale): rotation about the joint relative to the parent; scale < 1 shortens the bone (foreshortening).
+Pose: bone -> (degrees,) or (degrees, scale): rotation about the joint relative to the parent, positive = clockwise on screen (y is down:
+  an arm hanging on the viewer's left swings outward and up with +, the one on the viewer's right with -); scale < 1 shortens the bone (foreshortening).
 Puppet.fit(points) turns target 2-D joint positions (e.g. a projected db.hero3 skeleton, see `hero3_points`) into such a pose: approach C,
 the 3-D rig places and turns the parts, the 2-D drawing keeps the model sheet's shapes.
 Ink: one thick outer contour around the whole silhouette (OUT x height px), thin inner lines (INNER x height px), ratio >= 2; near-black INK.
@@ -111,6 +112,12 @@ class Puppet:
             for d in (0., .30):
                 cel._path([c - L * d * wo]); cel._src(ink, 1.); cel.ctx.set_line_width(wo * .80); cel.ctx.set_line_join(cairo.LINE_JOIN_ROUND); cel.ctx.stroke()
         return cel.rgba()
+
+
+def ell(c, rx, ry=None, rot=0., n=16):
+    """ellipse outline (eyes, pupils, spots, toes, bellies): centre c, radii rx, ry, rotation in degrees (screen, clockwise)"""
+    ry = rx if ry is None else ry; a = np.linspace(0, 2 * math.pi, n, endpoint=False); r = math.radians(rot)
+    x, y = rx * np.cos(a), ry * np.sin(a); return [(c[0] + x_ * math.cos(r) - y_ * math.sin(r), c[1] + x_ * math.sin(r) + y_ * math.cos(r)) for x_, y_ in zip(x, y)]
 
 
 def spiky(c, tips, depth=.42, lean=0., wide=.5):
