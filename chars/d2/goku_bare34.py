@@ -98,11 +98,12 @@ def convert():
             if n == 'pants': out.extend(leg_parts())
             continue
         q = part(q0); b = q['b']
+        if n.endswith('L') and n[:-1] in ('band', 'fist', 'boot', 'sole', 'trim'): q['n'] = n = n[:-1] + 'R'      # the still sheet's screen left is anatomical right
+        elif n.endswith('R') and n[:-1] in ('band', 'fist', 'boot', 'sole', 'trim'): q['n'] = n = n[:-1] + 'L'
         # viewer-left parts of the still sheet are the character's right; boots follow the foot end of the richer leg chain
         mp = dict(uarmL='uarmR', handL='handR', uarmR='uarmL', handR='handL', legL='footR', legR='footL')
         q['b'] = mp.get(b, b)
-        if n.startswith(('band', 'fist')):
-            side = n[-1]; q['g'] = 'armR' if side == 'L' else 'armL'                 # still-sheet L is screen left = anatomical right
+        if n.startswith(('band', 'fist')): q['g'] = 'arm' + n[-1]
         if n == 'neck': q['g'] = 'torso'
         out.append(q)
     if not inserted: out[:1] = arms + out[:1]

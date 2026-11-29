@@ -54,7 +54,8 @@ Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, 
 | Path | Role | Evidence |
 |---|---|---|
 | `db/paint.py`, `db/comp.py`, `db/ink.py`, `db/kit.py`, `db/cam.py` | gouache paint, compositing + film finish + easing, PyCairo cels, drawing kit, `Camera3D` | module docstrings; `db/comp.py:118,206` |
-| `db/hero3.py` + `db/h3_*.py`, `db/head3.py` | posed 3-D fighters (`Fig(char, variant)`), SDF ray-march, inked drawing, smears, heads. Shots that call `Fig(`: b3 b5 c4 d1 d2 d3 d6 e4 f3 f4 g1 g2 g4 g7 g8 h1 (grep); names used: goku, vegeta, frieza, gohan, piccolo | `db/hero3.py:47` reads `CHAR_BODY[char]` (`db/h3_pose.py:40`) |
+| `db/hero3.py` + `db/h3_*.py`, `db/head3.py` | posed 3-D fighters (`Fig(char, variant)`), SDF ray-march, inked drawing, smears, heads. Shots that call `Fig(`: b3 b5 c4 d1 d2 d3 d6 e4 f3 f4 g1 g2 g4 g7 g8 h1 (grep); names used: goku, vegeta, frieza, gohan, piccolo. `tools/render.py --style d2` is an opt-in replacement path: the figure keeps its pose/camera but `db/d2fig.py` draws a hand-written 2-D puppet | `db/hero3.py:47` reads `CHAR_BODY[char]` (`db/h3_pose.py:40`); `db/d2fig.py` |
+| `db/sheet2d.py`, `db/d2fig.py`, `chars/d2/` | hand-written 2-D cel model-sheet specs, their cutout-puppet rig, and the hero3-driven in-shot adapter | `db/sheet2d.py`, `db/d2fig.py`, `.agents/skills/go-draw-from-reference/SKILL.md` |
 | `db/hands.py`, `db/handsdf.py`, `db/glove.py`, `db/hands_sleeve.py` | posable hands and gloves | |
 | `db/ki*.py` (`db/ki.py` re-exports) | auras, beams, bolts, orbs, impact frames, trails | `db/ki.py` |
 | `db/phys*.py` (`db/phys.py` re-exports) | rock, dust, rain, water, blast and pressure waves | |
@@ -82,7 +83,8 @@ Syntax is read from each script's header or argument parser. Which forms were ac
 
 | Interface | Form | Evidence |
 |---|---|---|
-| `python tools/render.py <id> [--range a:b] [--jobs N] [--out path]` | CLI | `tools/render.py:21` |
+| `python tools/render.py <id> [--range a:b] [--jobs N] [--out path] [--style d2] [--diag DIR]` | CLI | `tools/render.py` |
+| `python tools/d2_compare.py <original>.mkv <d2>.mkv --diag-a DIR --diag-b DIR --out DIR [--cuts 20,30]` | 2-D-vs-original comparison: side-by-side mp4, strip, flicker and centroid-pop JSON | `tools/d2_compare.py`, `look/goku_d2/README.md` |
 | `python tools/film.py [--jobs N] [--only a,b] [--assemble] [--crf N] [--out path]`, env `FORCE` | CLI | `tools/film.py:26,35` |
 | `python tools/still.py <id> f [f..] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale s] [--out DIR] [--cols n]` | CLI | `tools/still.py:9-11` |
 | `python tools/events.py` | CLI, writes `out/events.json` `{fps, frames, shots, events:[{shot, lf, f, t, kind, source, opts}]}` | `tools/events.py:41,44` |

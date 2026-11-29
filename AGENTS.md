@@ -25,6 +25,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Band | `node audio/band.mjs all` | yes, 753 s |
 | Mix | `node --expose-gc audio/mix.mjs` -> `out/soundtrack.wav` | yes, 379 s, -14.05 LUFS |
 | Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | `FORCE=1` forms yes (only h5 rendered, 27 s each). Standard form without `FORCE` [?]: it needs all 41 `out/<id>.mkv`; with h5 only it exits 1 by design |
+| Opt-in 2-D puppet comparison | `$P tools/render.py <id> --style d2 --diag qa/<id>diag_d2 --out out/<id>_d2.mkv` after a default `--diag` render, then `$P tools/d2_compare.py <original>.mkv <d2>.mkv --diag-a ... --diag-b ... --cuts ... --out ...` | yes on g7 (details `look/goku_d2/README.md`) |
 | Checks | `node audio/band.mjs check`, `node audio/sfx_lib.mjs list`, `$P -m chars.goku_qa sheet`, `$P tools/pops.py dist/go.mp4` | all yes |
 | Test / lint | none exist | - |
 
@@ -33,8 +34,8 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - `film.py`: the timeline, 41 `(id, first frame, frames)`, `N = 2800`; asserts contiguity (`film.py:13`).
 - `shots/<id>.py`: one `class Shot` per shot (`id`, `n`, `finish`, `EVENTS`, `setup()`, `frame(f)`); `shots/<id>_fig.py` = hook files.
 - `chars/`: characters (Goku, kid Goku, Gohan, Piccolo, Vegeta, Frieza, friends, chibi family) and per-shot placements `chars/figs_lead.py`. `chars/d2/`: 2-D cel specs drawn from references (`db/sheet2d.py`), not used by any shot yet.
-- `db/`: picture engine: paint/comp/ink/cam, 3-D fighters `hero3.py` + `h3_*.py`, `ki*`, `phys*`, `land*`, `sky*`, `letters*`, props.
-- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `sheet.sh`, `rough.sh`; character look lab `char_lab.py`, `char_score.py`, `char_sheet.py`; reference-to-drawing loop `ref_look.py`.
+- `db/`: picture engine: paint/comp/ink/cam, 3-D fighters `hero3.py` + `h3_*.py` (optional `--style d2` puppet replacement via `d2fig.py`), `ki*`, `phys*`, `land*`, `sky*`, `letters*`, props.
+- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `d2_compare.py`, `sheet.sh`, `rough.sh`; character look lab `char_lab.py`, `char_score.py`, `char_sheet.py`; reference-to-drawing loop `ref_look.py`.
 - `refs/`: model-sheet references (generated images, looked at only, never loaded by the film); `look/`: look studies and proof sheets (`look/ref2d/README.md`).
 - `audio/`: `make_score.mjs` -> `score.json`; `voice*.mjs`; `band.mjs` + `band_arr.mjs` + `inst_*.mjs`; `sfx_*.mjs` + `cues.mjs`; `mix.mjs`. `audio/v1/`, `voice_tract_v1.mjs` = legacy.
 - `cache/` plates, `out/` shot videos + stems, `qa/` stills, `dist/` final: all git-ignored except `.gitkeep`.

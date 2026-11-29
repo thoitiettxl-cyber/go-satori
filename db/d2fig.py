@@ -52,10 +52,7 @@ def layer(F, cam, f, pal, light):
     sk = F.sk; y = yaw(sk, cam); path, mirror = pick(views, y); pp = puppet(path); S = pp.S
     pts = hero3_points(F, cam, f)
     pel = np.asarray(pts['pelvis'], float); hpx = float(cam.scale(sk.pel)) * sk.H                       # px height of the figure at its pelvis
-    if mirror:                                                              # a reflection swaps anatomy: feed the right-facing spec its own L/R back
-        pts = {k: (2 * pel[0] - x, yy) for k, (x, yy) in pts.items()}
-        for a in ('sh', 'el', 'wr', 'hp', 'kn', 'an'):
-            if a + 'L' in pts and a + 'R' in pts: pts[a + 'L'], pts[a + 'R'] = pts[a + 'R'], pts[a + 'L']
+    if mirror: pts = {k: (2 * pel[0] - x, yy) for k, (x, yy) in pts.items()}   # reflect the target, fit, then flip back: joint labels stay continuous
     k_px = hpx / S.HEIGHT_3D if hasattr(S, 'HEIGHT_3D') else hpx / pp.height                            # px per spec unit
     m = {b: pts[j] for b, j in S.HERO3.items() if j in pts}; pose = pp.fit(m, scale=True, unit=k_px)
     pr = np.asarray(S.BONES['pelvis'][1], float); at = pel - (pr - pp.feet) * k_px                     # the spec's pelvis joint on the projected pelvis

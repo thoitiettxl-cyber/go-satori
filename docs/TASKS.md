@@ -17,7 +17,17 @@
 
 ## Draw a new character, creature or prop from a reference
 
-Follow `.agents/skills/go-draw-from-reference/SKILL.md`: reference in `refs/<subject>/` (image-gen skill or the owner's), spec `chars/d2/<subject>.py` written by hand from `tools/ref_look.py grid`, then `draw` / `score` / `judge` until the bars pass. The spec is a 2-D puppet (`db/sheet2d.py`) that `rig_pose` can drive from a `db.hero3` pose; no shot uses one yet, so wiring it into a shot is still a manual `comp` step.
+Follow `.agents/skills/go-draw-from-reference/SKILL.md`: reference in `refs/<subject>/` (image-gen skill or the owner's), spec `chars/d2/<subject>.py` written by hand from `tools/ref_look.py grid`, then `draw` / `score` / `judge` until the bars pass. The spec is a 2-D puppet (`db/sheet2d.py`) that `rig_pose` can drive from a `db.hero3` pose.
+
+To try the puppet in a hero3 shot, use the opt-in path rather than changing the shot's default drawing: `db/d2fig.py` reads the hero3 pose/camera each frame, and `tools/render.py <shot> --style d2` selects it. The shot must set `self._d2fig = F` immediately before each direct `F.draw` / `G.draw` call (the hook is frame-local and ignored unless `--style d2` is active). Render both versions with `--diag`, then compare them:
+
+```sh
+$P tools/render.py <shot> --jobs 3 --out out/<shot>_original.mkv --diag qa/<shot>diag_orig
+$P tools/render.py <shot> --jobs 3 --style d2 --out out/<shot>_d2.mkv --diag qa/<shot>diag_d2
+$P tools/d2_compare.py out/<shot>_original.mkv out/<shot>_d2.mkv --diag-a qa/<shot>diag_orig --diag-b qa/<shot>diag_d2 --cuts <frames after cuts> --out qa/<shot>_d2compare
+```
+
+Prove the default path byte-identical with `tools/still.py` md5s before treating the experiment as safe. Worked example and current quality gates: `look/goku_d2/README.md` (g7; flicker and blind judge pass, strict part-pop gate fails at the 3/4-view mirror crossing).
 
 ## Add a new character [S]
 

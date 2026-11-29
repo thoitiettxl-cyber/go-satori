@@ -83,7 +83,7 @@ S1-S6 are guards (they catch wrong shapes, colours, gradients, crumbs, flat ink,
 $P tools/ref_look.py judge refs/<subject>/front.jpg qa/ref_look/<subject>/v1.png qa/ref_look/<subject>/v2.png --out C:/Users/Administrator/tmp/r8/<subject>1 --seed 11
 ```
 
-It writes `panel.jpg` (reference | 1 | 2, order from the seeded coin) and the key to `~/tmp/ref_judge_keys/` (outside the panel dir). Then call a FRESH sub-agent each round with the `subagent` tool, role general (the review role crashed on start here), `provider devin`, `model claude-sonnet-5-5`, `cwd` = the panel dir, and this task:
+It writes `panel.jpg` (reference | 1 | 2, order from the seeded coin) and the key to `~/tmp/ref_judge_keys/` (outside the panel dir). Then call a FRESH sub-agent each round with the `subagent` tool, role general (the review role crashed on start here), `provider devin`, `model claude-sonnet-5-5` when that standalone model is exposed (otherwise use the host's mandated fallback and record the substitution), `cwd` = the panel dir, and this task:
 
 > You are a blind art judge. Use the read tool on ONLY the image <panel path> (read it once). Do not open, list or search any other file, do not run commands. It has three columns: 'reference' (a professional 2-D anime cel character sheet) and two renders labelled 1 and 2 that a program drew to imitate the reference. Answer in English, in this exact format:
 > CHOICE: <1 or 2> (which render is closer to the reference / reads more like professional 2-D anime cel art)
@@ -120,6 +120,20 @@ $P tools/ref_look.py draw chars/d2/<subject>.py --out qa/ref_look/<subject> --na
 
 In code: `Puppet.load(path).draw(h=px, at=(x, y), pose=...)` returns a premultiplied RGBA layer for `db.comp`; `db.sheet2d.rig_pose(spec, fig, cam, f)` gives the pose from a posed hero3 figure and camera.
 
+### Putting the puppet in a real shot (g7 worked example)
+
+Use `db/d2fig.py`, not a hand-written comp step. It maps spec bones through `HERO3`, reads the hero3 pose in camera space every frame, picks a spec view by yaw, mirrors by reflect-target/fit/flip-back (do **not** swap anatomical joint labels), places the pelvis on the projected pelvis, scales by projected figure height, lifts the shadow colours with `paint.lift`, and writes optional per-part centroids into `F.d2_info` for measurement.
+
+```bash
+$P tools/render.py <shot> --jobs 3 --out out/<shot>_original.mkv --diag qa/<shot>diag_orig
+$P tools/render.py <shot> --jobs 3 --style d2 --out out/<shot>_d2.mkv --diag qa/<shot>diag_d2
+$P tools/d2_compare.py out/<shot>_original.mkv out/<shot>_d2.mkv --diag-a qa/<shot>diag_orig --diag-b qa/<shot>diag_d2 --cuts <first frame after each cut> --out qa/<shot>_d2compare
+```
+
+`--style d2` is opt-in; default frames must be md5-identical to the same frames rendered from the base commit. `--diag` writes atomic per-frame JSON + a small alpha NPZ from each render worker. `tools/d2_compare.py` writes a labelled side-by-side mp4, a contact strip, temporal flicker in the union of character masks, and per-part centroid pops. Exclude deliberate cuts (`--cuts 20,30,40,60` for g7); do not call a cut a pop.
+
+Worked result: `chars/d2/goku_bare34.py` in shot g7, with the measurement log in `look/goku_d2/README.md`. g7 needed only the 3/4 view because measured yaw stayed within ±55 degrees. Its first strict pop gate failed at the mirror crossing (frames 5-7): a mirrored 3/4 face is not a front-view inbetween. The next correct iteration is a real front/opposite 3/4 spec plus a designed transition, not metric loosening.
+
 ## Step 7. Proof sheet
 
 ```bash
@@ -134,7 +148,9 @@ Commit the spec, the reference (+ prompts.txt) and the sheet (`git add -f` if a 
 - Dark cloth counted as ink: `ref_look` treats V < 0.18 as ink; near-black regions darker than that score as line, not colour.
 - A part drawn later covers earlier lines and parts: brows under bangs vanish; arms drawn after the torso hide the shoulder joint (draw arms first).
 - Mirror centre: measure it per pair (`mx(P, c)`); a wrong centre shifts a leg and drops S1/area IoU at once (fighter v3: 0.30 → 0.37 after fixing it).
-- The puppet is flat: a pose that swings an arm behind the body still draws it in its PARTS order, and a 3-D turn of the head needs another view's spec. Draw one spec per view (front, 3/4, profile) and switch by yaw.
+- The puppet is flat: a pose that swings an arm behind the body still draws it in its PARTS order, and a 3-D turn of the head needs another view's spec. Draw one spec per view (front, 3/4, profile) and switch by yaw; when a shot crosses facing-zero, a mirrored 3/4 drawing still pops unless a front/transition view exists.
+- Mirroring a shot puppet: reflect the target skeleton, fit, then flip the rendered puppet back. Do not swap L/R target labels; reflect/fit/flip is the round trip that keeps anatomical joints continuous. Keep part names anatomical (a 3/4 reference's screen-left foot may be anatomical right) or the pop metric becomes meaningless.
+- Spec `HEIGHT` is full figure height including hair. Do not add a toe-to-crown `HEIGHT_3D` override unless the rig is deliberately meant to exclude hair; it makes the shot puppet too small.
 - `tools/` is git-ignored except an allow-list: a new tool needs a `!tools/<name>` line in `.gitignore`.
 - Never pipe an empty here-doc into Python (`python - <<EOF` with no body); write scripts to `~/tmp` and run them.
 - Images in your context: read crops ≤1000 px (`grid.jpg`, crops of it, `overlay`), never the full-size reference repeatedly; leave visual comparison to the judge.

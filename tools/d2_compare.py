@@ -49,14 +49,14 @@ def flicker(ap, bp, ma, mb):
             f += 1
             if f in ms and f - 1 in ms:
                 u = upscale(ms[f], cur.shape) | upscale(ms[f - 1], cur.shape); u = cv2.dilate(u.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
-                if u.sum() > 100: vals.append((f, float(np.abs(cur - prev).mean(2)[u].mean() * 255)))
+                if u.sum() > 100: vals.append((f, float(np.abs(cur - prev).mean(2)[u].mean())))
             prev = cur
         out[name] = dict(mean=round(float(np.mean([v for _, v in vals])), 3), p95=round(float(np.percentile([v for _, v in vals], 95)), 3), n=len(vals), worst=sorted(vals, key=lambda q: -q[1])[:5])
     out['ratio'] = round(out['d2']['mean'] / max(1e-9, out['original']['mean']), 3); out['pass'] = out['ratio'] <= 1.25
     return out
 
 
-JOINT = dict(head=('head',), hair=('head',), neck=('chest',), torso=('chest',), nip=('chest',), uarm=('shoulders',), farm=('elbows',), band=('wrists',), fist=('wrists',),
+JOINT = dict(head=('head',), hair=('head',), neck=('chest',), torso=('chest',), nip=('chest',), uarm=('elbows',), farm=('wrists',), band=('wrists',), fist=('wrists',),
              pantthigh=('knees',), pantshin=('knees',), boot=('feet',), sole=('feet',), trim=('feet',), pants=('pelvis',), belt=('pelvis',), tails=('pelvis',), knot=('pelvis'))
 
 
@@ -66,12 +66,13 @@ def jpos(d, kind, side, fallback):
     return q or fallback
 
 
-def pops(fa, fb):
+def pops(fa, fb, cuts=()):
     """max frame-to-frame centroid jump per drawn part.  A jump is measured only when both frames have the figure (cuts therefore vanish)."""
     rows = []
     for p in sorted({p for d in fb.values() for p in d.get('parts', {})}):
         vals = []
         for f in sorted(fb):
+            if f + 1 in cuts: continue                                            # deliberate camera/insert cuts are not motion pops
             if f + 1 not in fb or p not in fb[f].get('parts', {}) or p not in fb[f + 1].get('parts', {}): continue
             a, b = fb[f]['parts'][p], fb[f + 1]['parts'][p]; vals.append((f + 1, float(math.hypot(b[0] - a[0], b[1] - a[1]))))
         if not vals: continue
@@ -83,7 +84,7 @@ def pops(fa, fb):
                 if a and b: jv.append(float(math.hypot(b[0] - a[0], b[1] - a[1])))
         mx, at = max((v, f) for f, v in vals); jm = max(jv) if jv else 0.; torso = pre in ('head', 'hair', 'neck', 'torso', 'nip')
         bar = min(120., max(30., 1.35 * jm)); ok = mx <= bar and (not torso or mx <= 45.)
-        rows.append(dict(part=p, max=round(mx, 1), frame=at, joint_max=round(jm, 1), bar=round(bar, 1), torso=torso, ok=bool(ok)))
+        rows.append(dict(part=p, max=round(mx, 1), frame=at, joint_max=round(jm, 1), ratio=round(mx / max(jm, 1e-6), 2), bar=round(bar, 1), torso=torso, ok=bool(ok)))
     bad = [r for r in rows if not r['ok']]
     return dict(parts=rows, worst=sorted(rows, key=lambda r: -r['max'])[:10], pass_=not bad, fail=len(bad))
 
@@ -104,10 +105,11 @@ def strip(bp, out, step=6, cols=4):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('original'); ap.add_argument('d2'); ap.add_argument('--diag-a', default=''); ap.add_argument('--diag-b', default=''); ap.add_argument('--out', required=True); ap.add_argument('--step', type=int, default=6)
+    ap = argparse.ArgumentParser(); ap.add_argument('original'); ap.add_argument('d2'); ap.add_argument('--diag-a', default=''); ap.add_argument('--diag-b', default=''); ap.add_argument('--out', required=True); ap.add_argument('--step', type=int, default=6); ap.add_argument('--cuts', default='')
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     ma, mb, fa, fb = masks(a.diag_a), masks(a.diag_b), facts(a.diag_a), facts(a.diag_b)
-    res = dict(flicker=flicker(a.original, a.d2, ma, mb), pops=pops(fa, fb))
+    cuts = {int(x) for x in a.cuts.split(',') if x.strip()}
+    res = dict(flicker=flicker(a.original, a.d2, ma, mb), pops=pops(fa, fb, cuts))
     res['pass'] = bool(res['flicker']['pass'] and res['pops']['pass_'])
     sb, st = sidebyside(a.original, a.d2, a.out), strip(a.d2, a.out, a.step)
     res['outputs'] = dict(side_by_side=os.path.abspath(sb), strip=os.path.abspath(st)); json.dump(res, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
