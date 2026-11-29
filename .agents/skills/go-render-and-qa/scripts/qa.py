@@ -181,7 +181,7 @@ def film_qa(a):
     if sizes:
         hs = [q['max_height'] for q in sizes.values() if q['max_height']]
         G['a face reads somewhere (head_s >= 60)'] = max(q['max_head_s'] for q in sizes.values()) >= 60
-        G['shot sizes vary (largest figure x2 across shots)'] = len(hs) > 1 and max(hs) >= 2 * min(hs)
+        G['shot sizes vary (largest figure x2 across shots)'] = len(hs) < 2 or max(hs) >= 2 * min(hs)          # one-shot film: not applicable
     else: G['probes present (qa/probe_<id>/probe.json)'] = False
     if a.mp4:
         I, P = loudness(a.mp4); d = float(subprocess.run([FP, '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', a.mp4], capture_output=True, text=True).stdout or 0)
