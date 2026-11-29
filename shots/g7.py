@@ -119,7 +119,7 @@ class Shot:
         d = f if f < 12 else (f // 2) * 2; t = float(ease(np.clip((d - 2) / 8., 0, 1))); ov = math.exp(-max(0, d - 10) / 2.4) * math.sin(max(0, d - 10) * .9) if d > 10 else 0.; sq = math.exp(-d / 2.0)
         fire = P('kame_fire', root=(0, .07, -.145 - .03 * sq)); wind = P('kame_wind', root=(.015, -.03, -.135 - .02 * ov)); F = Fig('goku', 'bare', body=GB_).pose(mix_pose(fire, wind, min(1., t + .05 * ov))).place(0, -22, Z0, heading=hd); F.look((6., -24., 36.4)); F.blow(-.15 - .3 * sq, 0, .10); self.hipcup(F, hd, float(ease(np.clip((d - 4) / 6., 0, 1))))
         img = self.shadow(img, F, cam, Z0); c = Cel(W, H); fr = getattr(self, '_fr', None) or PR.Fracture((.05, -22.05), rad=1.7, seed=4, tilt=.10, kick=.02, push=.05, r0=.2); self._fr = fr; fr._cracks(c, lambda Q, z=0.: cam.project(np.c_[Q + fr.c, np.full(len(Q), z + Z0)])[0], (f + .4) / 24., ROCKP, 2.2, .10, None); img = over(img, c.rgba())
-        img = self.ring(img, cam, f, 0); img = over(img, self.stones(f, 0, cam, 50, amt=.35))
+        img = self.ring(img, cam, f, 0); img = over(img, self.stones(f, 0, cam, 50, amt=.35)); self._d2fig = F
         L = F.draw(cam, d, light=(.65, .6, .35), pal=DAWN, rim=RIMW, expr=dict(expr='determined', dmg=.7, hair='base', wind=(-.10, .06))); hp = F.info['palms']; px = (A(hp['L'], float).reshape(-1)[:2] + A(hp['R'], float).reshape(-1)[:2]) / 2
         if f >= 11: r = 3.5 + 9 * float(np.clip((f - 11) / 8., 0, 1)) + 1.5 * math.sin(f * 1.7); L = ki.light_on(L, px[0], px[1], r * 1.5, 'blue', 4., .45)
         img = over(img, L)
@@ -187,7 +187,7 @@ class Shot:
         gp3, vp3 = ((-.60, -22.54), (.80, -21.44)) if k == 'b' else ((-.56, -22.48), (.80, -21.46)); trem = np.random.default_rng(f).normal(0, .004, 3) * (1 + 1.5 * (k == 'c'))
         V = Fig('vegeta', 'shattered').pose(P('ff_wide', root=(0, -.02 - .02 * e, -.10 - .05 * e), cst=(-16 + 8 * e, 0, 0)) if k == 'b' else mix_pose(P('ff_wide'), P('ff_fire', root=(0, .05, -.16 - .04 * e)), float(ease(np.clip(a / 5., 0, 1))))).place(vp3[0] + trem[0], vp3[1], z + trem[2], heading=hd); V.look((8., -22.6, 36.6)); V.blow(0, 0, 0)
         G = Fig('goku', 'bare', body=GB_).pose(P('kame_wind', root=(.015, -.03, -.135 - .05 * e), cst=(8 + 8 * e, 8, -24))).place(gp3[0] + trem[1], gp3[1], z + trem[2], heading=hd); G.look((7., -24., 36.5)); G.blow(-.10, 0, .10); self.hipcup(G, hd, 1., .32)
-        img = self.shadow(img, V, cam, z); img = self.shadow(img, G, cam, z); img = over(img, self.stones(f, 38, cam, 70, amt=.8 + .6 * (k == 'c')))
+        img = self.shadow(img, V, cam, z); img = self.shadow(img, G, cam, z); img = over(img, self.stones(f, 38, cam, 70, amt=.8 + .6 * (k == 'c'))); self._d2fig = G
         LV = V.draw(cam, d, light=(.65, .6, .35), pal=DAWN, rim=[RIMW, dict(dir=(-.8, .3, -.3), col='#ffd76a', thr=.5, amt=.8)], expr=dict(expr='fire' if k == 'b' else 'shout', scratch=1, hair_drop=-.50, wind=-.10 + .04 * math.sin(f * 1.3))); LG = G.draw(cam, d, light=(.65, .6, .35), pal=DAWN, rim=[RIMW, dict(dir=(-.8, .2, -.3), col='#7cc8ff', thr=.55, amt=.6)], expr=dict(expr='grit' if k == 'b' else ('grit', 'rage', .6), dmg=.7, hair='base', wind=(-.05, .22 + .10 * math.sin(f * 1.1) + .25 * e)))
         pw = float(ease(np.clip((a + 2) / 8., 0, 1))); xy = lambda v: A(v, float).reshape(-1)[:2]; vp = [xy(V.info['palms'][s]) for s in 'LR']; gp = (xy(G.info['palms']['L']) + xy(G.info['palms']['R'])) / 2; hv = V.info['head']; hg = G.info['head']; hd_ = lambda h: (float(h['x']), float(h['y'])) if isinstance(h, dict) else (float(h[0]), float(h[1])); fv = (*hd_(hv), 80.); fg = (*hd_(hg), 95.)
         # water from the sea climbs to the blue
@@ -209,4 +209,4 @@ class Shot:
         if a == 0: img = img + radial(960, 600, 1300, 900, 1.2)[..., None] * rgb('#d6ecff') * .35
         return self.push(img, f, (960, 640))
 
-    def frame(self, f): return (self.ka(f) if f < 20 else self.me(f) if f < 30 else self.hand(f) if f < 40 else self.two(f)).astype(f32)
+    def frame(self, f): self._d2fig = None; return (self.ka(f) if f < 20 else self.me(f) if f < 30 else self.hand(f) if f < 40 else self.two(f)).astype(f32)

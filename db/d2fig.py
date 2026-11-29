@@ -71,4 +71,9 @@ def layer(F, cam, f, pal, light):
     tint = (pal.mul, pal.shmul, pal.litmul) if pal is not None else None; ink = getattr(pal, 'ink', None)
     ink = '#%02x%02x%02x' % tuple(int(np.clip(c, 0, 1) * 255 + .5) for c in ink[:3]) if ink is not None and not isinstance(ink, str) else ink
     L = pp.draw(h=k_px * pp.height, at=at, pose=pose, w=cam.w, hh=cam.h, tint=tint, light=ls, lift=lift, sink=sink, flip=mirror, ink=ink)
-    F.d2_info = dict(spec=path, mirror=mirror, yaw=round(y, 1), lift=lift); return L
+    X = pp.xforms(pose); o = at - pp.feet * k_px; pc = {}
+    for p in pp.parts:                                                              # polygon centroids: the motion-pop metric can follow a part, not only a joint
+        A_, t_ = X[p['b']]; Q = pp._shape(p['p'], p.get('k'), A_, t_, k_px, o)
+        if mirror: Q[:, 0] = 2 * at[0] - Q[:, 0]
+        pc[p['n']] = [float(Q[:, 0].mean()), float(Q[:, 1].mean())]
+    F.d2_info = dict(spec=path, mirror=mirror, yaw=round(y, 1), lift=lift, parts=pc); return L
