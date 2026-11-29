@@ -46,7 +46,7 @@ def('arena_crowd', { d: 'a tournament crowd round a ring', sync: .2, lv: -12, ca
   (o, r) => { const st = new St(o.dur + .8); crowd(st, r, { dur: o.dur, n: 28, a: 1, laugh: .12, hi: 2800, rate: 5.2, shape: u => .55 + .45 * Math.sin(Math.PI * Math.min(1, u * 1.2)) }); return st; });
 ```
 
-## 3. The cue module `films/<name>/cues.mjs` (same schema as `audio/cues.mjs:1-5`)
+## 3. The cue module `films/<name>/cues.mjs` (same schema as `audio/cues.mjs:1-5`; the full tested example made for the duel template shot is `templates/cues_duel.mjs`)
 ```js
 export const KEY = 38;                                                     // midi root of the score; tonal effects tune to its triad
 export const SCENES = { k1: { room: 'coast', wet: .24, tail: .5 } };       // rooms: audio/rooms.mjs (coast sky storm waste crater hall cliff ...); a typo throws
