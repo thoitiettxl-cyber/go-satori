@@ -35,7 +35,7 @@ $P tools/ref_look.py palette refs/<subject>/front.jpg --out qa/ref_look/<subject
 $P tools/ref_look.py selftest refs/<subject>/front.jpg                              # S1 self / mirror / ellipse: the bar (.45) must sit above the ellipse
 ```
 
-Look at `grid.jpg`: the reference scaled so its height is 1000 px at most, so **1 grid px = 0.001 unit** when the reference is ≥1000 px tall (lines every 0.05, labels every 0.1). For small parts (head, hands) crop it larger before reading points, e.g. a ~0.3-wide crop around the head: x = x0 + px / (1000 × zoom), y = y0 + py / (1000 × zoom), where x0, y0 are the crop's top-left in units and zoom = crop display px / grid px. Check one known grid line in the crop to confirm the factor. Write down per part: outline points, corner points (tips), shadow shapes, highlight slivers, inner lines.
+Look at `grid.jpg`: the reference scaled so its LONG side is 1000 px at most; **unit = grid px / grid height px** (1 px = 0.001 unit for a tall reference ≥1000 px; a wide one, e.g. 1000x667, gives 1/667). Lines every 0.05, labels every 0.1. For small parts (head, hands) crop it larger before reading points, e.g. a ~0.3-wide crop around the head: x = x0 + px / (1000 × zoom), y = y0 + py / (1000 × zoom), where x0, y0 are the crop's top-left in units and zoom = crop display px / grid px. Check one known grid line in the crop to confirm the factor. Write down per part: outline points, corner points (tips), shadow shapes, highlight slivers, inner lines.
 
 ## Step 2. Write the spec `chars/d2/<subject>.py`
 
@@ -48,6 +48,7 @@ Format and drawing rules are in the `db/sheet2d.py` docstring; copy `chars/d2/fi
 - Creatures: wings = a bone part (thick, `k` corners at the knuckles and tips) drawn AFTER separate membrane parts (cream, scalloped edge, `k` at the rib tips); a thigh or haunch is its own rounded part drawn over the body so no seam crosses the belly; skip part outlines (`ink=0`) between two fills that should read as one mass (green/cream seams) and add a short `lines` stroke only where the reference has one.
 - Line weight: the defaults are OUT .0046 / INNER .0019 of the figure height. Chunky mascot / chibi styles want `OUT = .008` or so in the spec (creature judge round 2: the default read as thin).
 - The whole silhouette gets one thick outer contour (round joins, heavier on the shadow side); part outlines are thin. Do not ink parts that should merge (bangs on hair: `ink=0` + a `lines` stroke along the tips).
+- Several views of one character: specs are plain modules, so a view may import shared parts from another (`from chars.d2.goku_face34 import EYE`) and move them with its own transform.
 - `POSES` (name -> {bone: (deg[, scale])}) and `HERO3 = {bone: hero3 joint}` if it will be animated (joints: pelvis chest neck head shL elL wrL hpL knL anL and R; on a front view the character's right is the viewer's left).
 
 ## Step 3. Render, score, overlay
@@ -71,6 +72,8 @@ Bars (fixed before the first render; do not move them after seeing data without 
 | S5 | outer / inner line width | ≥ 1.6 |
 | S6 | anti-aliased edge share | ≥ 0.35 |
 | S7 | blind judge (below): chosen over the previous version AND its score | ≥ 6 / 10 |
+
+A reference cropped by its canvas (head-and-shoulders, a fist at the lens) has its figure box = the whole image: S1 then mostly measures the free edges and sits lower (Goku action .36-.37 for drawings the judge scored 6-7); read it as a guard, not a goal, there.
 
 S1-S6 are guards (they catch wrong shapes, colours, gradients, crumbs, flat ink, jaggies); "đẹp" is decided by S7. Self-check of S1 on refs/fighter/front.jpg: self 0.94, ellipse 0.05 (mirror 0.58 because a front view is nearly symmetric, so a mirror is not a negative there).
 
@@ -127,6 +130,7 @@ Commit the spec, the reference (+ prompts.txt) and the sheet (`git add -f` if a 
 
 ## Traps
 
+- Black hair counted as ink: `palette` puts V < 0.18 into `ink_share` (0.38 on the Goku face) and its families then show only the grey edge pixels; give black regions a base near the printed `ink_hex` (Goku v4: grey hair → near-black won the judge 7 : 6).
 - Dark cloth counted as ink: `ref_look` treats V < 0.18 as ink; near-black regions darker than that score as line, not colour.
 - A part drawn later covers earlier lines and parts: brows under bangs vanish; arms drawn after the torso hide the shoulder joint (draw arms first).
 - Mirror centre: measure it per pair (`mx(P, c)`); a wrong centre shifts a leg and drops S1/area IoU at once (fighter v3: 0.30 → 0.37 after fixing it).
