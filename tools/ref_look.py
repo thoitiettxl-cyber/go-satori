@@ -1,6 +1,6 @@
 """python tools/ref_look.py <cmd> ...   reference -> code drawing loop (.agents/skills/go-draw-from-reference/SKILL.md)
   grid    <ref> [--out d]                        d/grid.jpg: the reference with a coordinate grid (units of image height, lines every .05) to read points off; prints the figure box
-  palette <ref> [--out d]                        d/palette.json + d/palette.jpg: flat colour families of the figure (base / shadow / highlight guesses), share of the figure
+  palette <ref> [--out d]                        d/palette.json + d/palette.jpg: flat colour families of the figure (base / shadow guesses), share of the figure
   draw    <spec.py> [--out d] [--pose JSON | --posename p | --hero3 char:POSE] [--name n]   renders a db.sheet2d spec on a paper card at the reference's size: d/<n>.png, d/<n>_a.png
   overlay <ref> <render.png> [--out f]           the reference faded, the render's silhouette edge in red and its ink in blue (for moving points)
   score   <ref> <render.png> [--alpha a.png] [--json f]   S1-S6 (see BARS), prints one line per criterion, exit 0 always

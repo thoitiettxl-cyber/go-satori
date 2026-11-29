@@ -13,6 +13,7 @@ Spec module (plain Python, coordinates in units of the reference image HEIGHT: x
            sh auto shadow depth (fraction of the figure height, default .02; 0 = none), shp [extra shadow shapes], hi [highlight shapes],
            lines [open inner strokes], lw their width in inner widths (1.1; ~2.5 for a heavy upper eyelid), lk 'all' = lines are polylines (zigzags keep their tips), ink 1 = draw the part's own outline at the inner width (0 = no outline, e.g. a fill that merges))
   FEET   (x, y) ground point of the rest pose (where `at` is placed); HEIGHT figure height in the same units (for line widths)
+  OUT, INNER, INK  optional: outer / inner line width as a fraction of the figure height (defaults below; chunky mascot styles want OUT ~.008), ink colour
 Pose: bone -> (degrees,) or (degrees, scale): rotation about the joint relative to the parent; scale < 1 shortens the bone (foreshortening).
 Puppet.fit(points) turns target 2-D joint positions (e.g. a projected db.hero3 skeleton, see `hero3_points`) into such a pose: approach C,
 the 3-D rig places and turns the parts, the 2-D drawing keeps the model sheet's shapes.
@@ -84,8 +85,9 @@ class Puppet:
     def _open(self, P, A, t, k_px, o, poly=False):
         P = np.asarray(P, float); return ((P if poly else spl(P, closed=False, n=8)) @ A.T + t) * k_px + o
 
-    def draw(self, h=900, at=(W / 2, H * .92), pose=None, w=W, hh=H, ink=INK, out=OUT, inner=INNER):
+    def draw(self, h=900, at=(W / 2, H * .92), pose=None, w=W, hh=H, ink=None, out=None, inner=None):
         """premultiplied float RGBA of the canvas (hh, w, 4); h = figure height in px; at = screen position of FEET"""
+        ink = ink or getattr(self.S, 'INK', INK); out = out or getattr(self.S, 'OUT', OUT); inner = inner or getattr(self.S, 'INNER', INNER)                 # the spec may set its own line widths
         k_px = h / self.height; X = self.xforms(pose); o = np.asarray(at, float) - self.feet * k_px
         cel = Cel(w, hh, 0, 0, ss=2); wi = max(.8, inner * h); wo = max(1.6, out * h); L = self.light
         for i, p in enumerate(self.parts):

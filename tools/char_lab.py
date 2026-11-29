@@ -9,7 +9,7 @@ import numpy as np, cv2
 cv2.setNumThreads(4)
 from db import W, H, comp
 from db.cam import Camera3D
-from db import hero3, style
+from db import hero3
 from db.hero3 import Fig, P
 
 BG = np.array([.93, .91, .86], np.float32)                        # warm paper card, like a model sheet
@@ -53,7 +53,7 @@ def marks(F, cam):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--char', default='goku'); ap.add_argument('--style', default=None); ap.add_argument('--out', default=None); ap.add_argument('--only', default='')
     a = ap.parse_args(); a.out = a.out or f'qa/char_lab/{a.char}_{a.style or "before"}'; os.makedirs(a.out, exist_ok=True)
-    if a.style: style.set(a.style)
+    if a.style: from db import style; style.set(a.style)          # lazy: the film as cut (origin/main) has no db/style.py
     ims = []
     for name, F, cam, kw in views(a.char):
         if a.only and name not in a.only.split(','): continue
