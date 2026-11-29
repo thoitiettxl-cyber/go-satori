@@ -76,7 +76,8 @@ def cmd_palette(a):
     for hx, s, c in F:
         sh = [g[0] for g in F if g[0] != hx and 6 < c[0] - g[2][0] < 40 and np.linalg.norm(g[2][1:] - c[1:]) < 28]
         out.append(dict(hex=hx, share=round(s, 4), L=round(float(c[0]), 1), shadow_guess=sh[:1]))
-    out.append(dict(ink_share=round(float((ink_of(rgb) & m).sum() / m.sum()), 4)))
+    ik = ink_of(rgb) & m; out.append(dict(ink_share=round(float(ik.sum() / m.sum()), 4), ink_hex='#%02x%02x%02x' % tuple(int(v) for v in np.median(rgb[ik], 0)) if ik.any() else None,
+                                         note='near-black regions (black hair, dark cloth darker than V .18) are counted as ink, not as a family: if ink_share is well above ~0.10, give those regions a base near ink_hex'))
     os.makedirs(a.out, exist_ok=True); json.dump(out, open(os.path.join(a.out, 'palette.json'), 'w'), indent=1)
     sw = np.zeros((40, 40 * len(F), 3), np.uint8)
     for i, (hx, s, c) in enumerate(F): sw[:, i * 40:(i + 1) * 40] = [int(hx[j:j + 2], 16) for j in (5, 3, 1)]
