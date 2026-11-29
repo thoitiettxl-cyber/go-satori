@@ -25,3 +25,4 @@ tools/*
 !tools/char_lab.py
 !tools/char_score.py
 !tools/char_sheet.py
+!tools/ref_look.py
