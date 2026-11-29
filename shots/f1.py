@@ -1,7 +1,7 @@
 """f1 THE RAIN STOPS.  Close on the puddle and the stone ball.  0-1 rain; 2 every drop stops dead in mid-air and is a lens: the whole grey world hangs upside down inside.  Nothing moves.
 14 one by one they go up, rings run inward and close, crowns un-happen; 24 a pebble lifts and turns; 32 the water is pressed into a bowl and a dark face is in it; 38 everything trembles."""
 import numpy as np, cv2, math, os
-from db import W, H, comp, kit
+from db import W, H, comp, kit, style
 from db.paint import rgb, f32, smooth
 from db.ink import Cel, spl
 from db.cam import Camera3D
@@ -27,7 +27,7 @@ class Shot:
               (20, 'ring_closes', dict(size=.25)), (22, 'drop_up', dict(size=.5, note='the big drop')), (24, 'pebble', dict(size=.5, note='a pebble lifts and turns')), (27, 'ring_closes', dict(size=.2)), (28, 'pebble', dict(size=.3)), (31, 'pebble', dict(size=.3)), (32, 'bowl', dict(size=.9, note='the water is pressed into a bowl: pressure, sub')), (38, 'tremble', dict(frames=2, size=1.))]
 
     def setup(self):
-        self.cam = Camera3D(EYE, TGT, FOC); fn = 'cache/f1_plate_v2.npz'
+        self.cam = Camera3D(EYE, TGT, FOC); fn = style.key('cache/f1_plate_v2.npz')
         if os.path.exists(fn): z = np.load(fn); self.pl, self.wm, self.face = z['pl'].astype(f32), z['wm'].astype(f32), z['face'].astype(f32)
         else:
             from db import land; from chars import goku

@@ -91,6 +91,7 @@ Syntax is read from each script's header or argument parser. Which forms were ac
 | `python tools/look.py out.jpg id:f ... [--w] [--cols]` / `--film N` | contact sheet | `tools/look.py:1-2` |
 | `python tools/pops.py <video>` | flash / freeze / black-frame report | `tools/pops.py:1` |
 | `tools/sheet.sh`, `tools/rough.sh` | zsh + ffmpeg QA sheet and rough cut | `tools/sheet.sh:1`, `tools/rough.sh:1` |
+| `python tools/char_lab.py [--char goku|vegeta] [--style toei] [--out DIR]`, `tools/char_score.py DIR... [--char ...]`, `tools/char_sheet.py --char ...` | character look lab and comparison sheet | `tools/char_lab.py`, `tools/char_score.py`, `tools/char_sheet.py` |
 | `node audio/band.mjs all\|stem NAME\|mix\|check [--only] [--bars b0 b1] [--out dir]` | CLI | `audio/band.mjs:2-3` |
 | `node audio/voice.mjs [--jobs N] [--only lead,double,harm,kids,choir,whisper,scream]`, env `VOUT`, `VL` | CLI | `audio/voice.mjs:1,44,86,88` |
 | `node --expose-gc audio/mix.mjs [--solo sfx\|band\|vox] [--nosfx] [--out f] [--raw] [--sfx dB] [--unsafe] [--wide ...]` | CLI | `audio/mix.mjs:1` |
