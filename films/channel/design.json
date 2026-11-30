@@ -1,0 +1,137 @@
+{
+  "chapters": [
+    {
+      "ascii_title": "XAY KENH YOUTUBE",
+      "icon": "intro",
+      "id": "y1",
+      "number": 1,
+      "vietnamese_narration": "Rất nhiều người mở kênh YouTube với một video đầu tiên, rồi ngồi nhìn con số lượt xem đứng yên suốt nhiều ngày. Vấn đề thường không nằm ở máy quay hay phần mềm dựng. Nó nằm ở chỗ ta chưa trả lời vài câu hỏi rất cơ bản. Mười sáu chương ngắn sau đây là những câu hỏi đó, sắp theo đúng thứ tự ta sẽ gặp chúng khi xây một kênh thật sự.",
+      "visual_brief": "Title card 'XAY KENH YOUTUBE' slams in on white paper (ink stroke + magenta underline). Host stands beside a giant ink-outlined phone showing a video tile with a view counter frozen at '0'; companion taps the screen, counter does not move, a small '?' bubble pops. Slow camera push; 16 tiny numbered chapter dots (blue) fill along the bottom as a roadmap. Caption bar: '16 CAU HOI'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "NGUOI XEM LA AI",
+      "icon": "listen",
+      "id": "y2",
+      "number": 2,
+      "vietnamese_narration": "Câu hỏi đầu tiên không phải là mình muốn làm gì, mà là ai sẽ xem. Hãy hình dung thật rõ một người cụ thể: họ bao nhiêu tuổi, đang vướng chuyện gì, thường mở YouTube vào lúc nào trong ngày. Khi người xem còn mơ hồ, mọi quyết định sau đó cũng mơ hồ theo. Khi họ đủ rõ, ta biết nên nói gì, và nên mạnh tay bỏ bớt điều gì.",
+      "visual_brief": "Host cups ear (pose think) facing a single simple person silhouette that slowly gains detail: age tag '25', clock '21:00', a worry cloud. Background crowd of grey blobs fades as the one viewer sharpens to full ink + yellow fill. Companion holds a magnifier over the viewer. Caption: 'MOT NGUOI CU THE'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "LOI HUA CUA KENH",
+      "icon": "priority",
+      "id": "y3",
+      "number": 3,
+      "vietnamese_narration": "Tiếp theo là lời hứa của kênh. YouTube gợi ý viết một câu giới thiệu thật ngắn: kênh này làm gì, làm cho ai, và người xem nhận được gì sau mỗi video. Lời hứa càng hẹp thì càng dễ giữ. Đừng chỉ bám vào một chủ đề, vì chủ đề thì ai cũng làm được. Cách nhìn riêng của bạn mới là thứ khiến người ta muốn quay lại.",
+      "visual_brief": "Host writes (pose write) on a long ink banner; three ASCII lines type on: 'LAM GI / CHO AI / NHAN GI'. A wide funnel of generic topic tags (TECH, GAME, VLOG) narrows into one magenta arrow labelled 'GOC NHIN RIENG'. Companion stamps a yellow seal on the banner. Caption: 'MOT CAU GIOI THIEU'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "TIEU DE + THUMBNAIL",
+      "icon": "curiosity",
+      "id": "y4",
+      "number": 4,
+      "vietnamese_narration": "Người xem gặp tiêu đề và hình thu nhỏ trước khi gặp bạn. Tiêu đề nên ngắn, đúng với nội dung, từ khóa quan trọng đặt ở đầu. Hình thu nhỏ nên đơn giản, chỉ một ý chính, chữ đọc được trên màn hình điện thoại. Một mẹo hữu ích là phác tiêu đề và hình thu nhỏ trước khi quay. Nếu không viết nổi, có thể ý tưởng vẫn chưa đủ rõ.",
+      "visual_brief": "Split panel: left a phone-sized thumbnail frame being sketched in ink with rule-of-thirds blue guide lines, one big face circle and one 3-word ASCII label; right a title strip where the keyword block slides to the front. A cluttered alt-thumbnail (many shapes, ALL CAPS) gets crossed out by the companion. Small sticky note pops: 'PHAC TRUOC KHI QUAY'. Caption: 'NGAN - DUNG - RO'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "30 GIAY DAU",
+      "icon": "stage",
+      "id": "y5",
+      "number": 5,
+      "vietnamese_narration": "Ba mươi giây đầu là nơi lời hứa được kiểm chứng. YouTube Studio có hẳn một chỉ số cho việc này: bao nhiêu phần trăm người xem còn ở lại sau ba mươi giây. Hãy vào thẳng vấn đề, cho người xem thấy ngay điều tiêu đề đã hứa. Lời chào dài, logo và lời xin đăng ký có thể để sau, khi họ đã có lý do để ở lại.",
+      "visual_brief": "Stopwatch ring counts 0 to 30 in blue ink around the host, who points straight at the viewer (pose point). A long 'HELLO + LOGO + SUBSCRIBE' ribbon is pushed off-frame to the right by the companion; a yellow 'LOI HUA' card drops into the first slot of a timeline bar. Gauge needle labelled 'INTRO %' rises. Caption: 'VAO THANG VAN DE'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "GIU CHAN NGUOI XEM",
+      "icon": "swim",
+      "id": "y6",
+      "number": 6,
+      "vietnamese_narration": "Giữ được ba mươi giây rồi, việc tiếp theo là giữ người xem đến cuối. Biểu đồ giữ chân cho thấy chính xác chỗ họ rời đi và chỗ họ tua lại. Một đoạn tụt xuống thường là phần dài dòng hoặc lạc đề. Một đoạn nhô lên có thể là chỗ hay nhất, nhưng cũng có thể là chỗ khó hiểu nhất. Đừng đoán. Hãy mở biểu đồ ra, xem lại đúng giây đó.",
+      "visual_brief": "Large animated retention curve drawn by an ink pen left to right: gentle slope, one magenta dip marked 'DAI DONG', one yellow spike marked '?'. Host rides a small boat along the curve (swim icon adapted) and stops at the dip; companion drops a magnifier on the spike. Playhead scrubs back and forth. Caption: 'DUNG DOAN - MO BIEU DO'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "QUY TRINH SAN XUAT",
+      "icon": "cook",
+      "id": "y7",
+      "number": 7,
+      "vietnamese_narration": "Một kênh sống được nhờ quy trình, không phải nhờ cảm hứng. Hãy chia việc thành các bước cố định: ghi ý tưởng, viết dàn ý, quay, dựng, làm hình thu nhỏ, rồi đăng. Mỗi bước có một danh sách kiểm tra nhỏ. Ghi lại mỗi bước mất bao lâu. Sau vài video, bạn sẽ biết chính xác một tập tốn bao nhiêu giờ, và chỗ nào đang bị lãng phí.",
+      "visual_brief": "Assembly line of six stations as ink boxes: Y TUONG, DAN Y, QUAY, DUNG, THUMB, DANG. A video tile travels the conveyor; each station ticks a tiny checklist and shows a time tag (e.g. 2H, 1H, 3H). Host as chef-foreman (cook icon pot as metaphor) reads a clipboard; companion flags one slow station in magenta 'LANG PHI'. Caption: 'QUY TRINH > CAM HUNG'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "LICH DANG BEN VUNG",
+      "icon": "calendar",
+      "id": "y8",
+      "number": 8,
+      "vietnamese_narration": "Có con số thời gian thật rồi mới nên hứa lịch đăng. Theo hướng dẫn của YouTube, lịch tốt nhất là lịch hợp với bạn và với khán giả, tính cả sức khỏe của chính bạn. Một video mỗi tuần mà giữ được suốt một năm tốt hơn nhiều so với ba video mỗi tuần rồi dừng sau một tháng. Nếu buộc phải đổi lịch, hãy báo trước cho người xem.",
+      "visual_brief": "Calendar wall: a row with 3 marks per week burns out after 4 weeks (ink smudge, grey), while a second row with 1 steady blue mark per week continues across 52 tiny cells. A heart/battery icon beside the host stays green on the steady row. Companion pins a yellow note 'BAO TRUOC KHI DOI LICH'. Caption: '1 VIDEO/TUAN x 1 NAM'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "DOC SO DUNG CACH",
+      "icon": "feedback",
+      "id": "y9",
+      "number": 9,
+      "vietnamese_narration": "Đọc số liệu cần bình tĩnh. Đừng mở tỉ lệ nhấp ngay sau khi đăng, hãy đợi ít nhất một ngày. Dữ liệu giữ chân thường trễ thêm một đến hai ngày nữa. Lượt xem công khai giờ còn cộng cả ước tính người xem chung trên tivi, nên khó so với số cũ. Thước đo đáng tin hơn là giờ xem và đường giữ chân trong Studio của bạn.",
+      "visual_brief": "Studio-like dashboard drawn in ink: CTR tile with a sand-timer '24H', retention tile with '1-2 NGAY' delay tag, a public VIEWS tile inflated like a balloon with a small TV-and-sofa 'CO-VIEW' tag. Host calmly sips tea (pose calm) beside it; companion deflates the balloon and points to 'GIO XEM' + 'RETENTION' tiles highlighted in blue. Caption: 'GIO XEM > LUOT XEM'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "THU VA SUA",
+      "icon": "repair",
+      "id": "y10",
+      "number": 10,
+      "vietnamese_narration": "Từ số liệu, ta thử và sửa từng thứ một. YouTube cho thử tối đa ba tiêu đề hoặc hình thu nhỏ cho cùng một video, và phương án thắng là phương án có thời gian xem cao nhất, không phải lượt nhấp cao nhất. Bắt đầu với video cũ là cách học an toàn. Mỗi lần chỉ đổi một yếu tố, để biết điều gì thật sự tạo ra khác biệt.",
+      "visual_brief": "Three thumbnail variants A/B/C on easels; bars under each grow. The tallest-CTR bar is magenta but the trophy goes to the tallest blue 'WATCH TIME' bar. Host with wrench (repair icon) adjusts one dial labelled '1 THAY DOI'; companion files an old video card into a 'THU VOI VIDEO CU' tray. Caption: 'TOI DA 3 - THANG = GIO XEM'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "CONG DONG",
+      "icon": "meet",
+      "id": "y11",
+      "number": 11,
+      "vietnamese_narration": "Cộng đồng bắt đầu từ những bình luận đầu tiên. Khi kênh còn nhỏ, bạn có thể trả lời gần như từng người, và đó là lợi thế mà kênh lớn không còn nữa. Hãy hỏi người xem một câu hỏi cụ thể ở cuối video. Ghi lại những câu hỏi lặp đi lặp lại trong phần bình luận. Rất nhiều ý tưởng tốt nhất cho video sau đã nằm sẵn ở đó.",
+      "visual_brief": "Comment cards float up from a small video tile; the host answers each with a tiny reply bubble (meet icon, handshake). A question card repeats 3 times and the companion clips them together into a yellow idea card 'VIDEO SAU'. Small subscriber-count badge stays small, emphasising early-stage advantage. Caption: 'TRA LOI TUNG NGUOI'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "NIEM TIN VA TINH THAT",
+      "icon": "bridge",
+      "id": "y12",
+      "number": 12,
+      "vietnamese_narration": "Niềm tin được xây bằng những việc nhỏ: tiêu đề không phóng đại, nhà tài trợ được nói rõ, nội dung trông như thật mà dùng trí tuệ nhân tạo thì khai báo. YouTube cũng không chia doanh thu cho nội dung sản xuất hàng loạt theo khuôn, lặp lại mà không có góc nhìn riêng. Giữa lúc nội dung hàng loạt tràn lan, sự thật của bạn là lợi thế.",
+      "visual_brief": "Host builds an ink bridge plank by plank; each plank is labelled: 'TIEU DE DUNG', 'NOI RO TAI TRO', 'KHAI BAO AI (NOI DUNG NHU THAT)'. Below, a conveyor of identical stamped clone tiles ('KHUON') runs into a grey bin marked 'KHONG CHIA DOANH THU'. Companion holds up one hand-drawn, slightly imperfect tile glowing yellow: 'THAT'. Caption: 'SU THAT LA LOI THE'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "KIEM TIEN 2027",
+      "icon": "money",
+      "id": "y13",
+      "number": 13,
+      "vietnamese_narration": "Về kiếm tiền, có một mốc cần biết. Theo trang trợ giúp của YouTube, từ ngày một tháng hai năm hai nghìn không trăm hai mươi bảy, kênh mới cần một nghìn người đăng ký cùng tám nghìn giờ xem trong một năm, hoặc hai mươi triệu lượt xem Shorts trong chín mươi ngày. Các mốc nhỏ hơn, như hội viên, mở từ năm trăm người đăng ký.",
+      "visual_brief": "Date card '01/02/2027' flips down. Money jar with two progress bars: '1000 SUB' and '8000 GIO / 365 NGAY'; an alternate path card '20M SHORTS / 90 NGAY'. A small earlier milestone flag at '500 SUB: HOI VIEN' on a step ladder. Host explains (pose point), companion counts coins slowly, calm not hype. Footnote line: 'NGUON: YOUTUBE HELP'. Caption: 'MOC MOI - NAM TRUOC'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "CHONG KIET SUC",
+      "icon": "still",
+      "id": "y14",
+      "number": 14,
+      "vietnamese_narration": "Kiệt sức thường đến rất lặng lẽ: hết muốn mở Studio, và mỗi con số đều làm mình chùng xuống. Hãy đặt giới hạn trước khi cần đến nó. Giữ sẵn một vài video dự phòng. Có những ngày nghỉ không đụng đến số liệu. Đo tiến bộ bằng tay nghề của chính mình, video này có tốt hơn video trước không, thay vì chỉ nhìn lượt xem của người khác.",
+      "visual_brief": "Mood dips: grey rain cloud over a phone showing stats; host sits cross-legged (still icon, breathing circle expanding/contracting). Items appear around him: a 'DU PHONG' shelf with 2 video tiles, a calendar day with 'NGHI' stamp, a ruler comparing 'VIDEO TRUOC' vs 'VIDEO NAY'. Companion closes the stats phone. Cloud thins to white. Caption: 'SO VOI CHINH MINH'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "KE HOACH 30 NGAY",
+      "icon": "mountain",
+      "id": "y15",
+      "number": 15,
+      "vietnamese_narration": "Đây là một kế hoạch ba mươi ngày bạn có thể bắt đầu ngay. Tuần một, viết câu giới thiệu kênh và mô tả một người xem cụ thể. Tuần hai, phác mười tiêu đề, rồi chọn ba ý tốt nhất. Tuần ba, làm và đăng video đầu tiên, ghi lại thời gian từng bước. Tuần bốn, đọc biểu đồ giữ chân, sửa đúng một điểm, rồi làm video thứ hai.",
+      "visual_brief": "Mountain path with four switchback stages and a flag at the top labelled '30 NGAY'. Each stage lights up in sequence with an ASCII sign: 'T1: GIOI THIEU + NGUOI XEM', 'T2: 10 TIEU DE -> 3', 'T3: VIDEO 1 + DO THOI GIAN', 'T4: SUA 1 DIEM -> VIDEO 2'. Host climbs stage by stage; companion carries the checklist and ticks boxes. Caption: 'BAT DAU NGAY'. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    },
+    {
+      "ascii_title": "BAT DAU HOM NAY",
+      "icon": "outro",
+      "id": "y16",
+      "number": 16,
+      "vietnamese_narration": "Xây kênh YouTube không phải một cú bùng nổ, mà là một chuỗi video, mỗi video tốt hơn video trước một chút. Hiểu người xem, giữ lời hứa, đo bằng thời gian xem, và giữ sức cho chính mình. Bạn không cần bắt đầu hoàn hảo. Bạn chỉ cần bắt đầu, rồi kiên nhẫn đủ lâu để thấy mình tiến bộ. Cảm ơn bạn đã xem, hẹn gặp lại ở video tiếp theo.",
+      "visual_brief": "Chain of video tiles each slightly larger/cleaner than the previous, stepping up like stairs. Four recap icons pop in a row (viewer, promise card, clock 'GIO XEM', battery). Host and companion wave; end card 'CAM ON' with a small credit line 'PROCEDURAL - MADE WITH CODE - GO-SATORI STYLE'. Slow pull-out, paper settles to white. [480 frames @24 fps; frames 0-24 title card, 24-456 scene, 456-479 hold/transition; voice starts ~+0.75 s.]"
+    }
+  ],
+  "duration_seconds": 320,
+  "logline": "Phim hoạt hình giáo dục dựng hoàn toàn bằng code, phong cách motion-comic giấy trắng của go-satori: người dẫn chibi và linh vật nhỏ đi qua 16 bước thực tế để xây kênh YouTube, từ hiểu người xem, lời hứa của kênh, tiêu đề và hình thu nhỏ, 30 giây đầu, giữ chân, quy trình, lịch đăng, đọc số liệu, thử và sửa, cộng đồng, niềm tin, mốc kiếm tiền 2027, chống kiệt sức, đến kế hoạch 30 ngày. Giọng kể nam trầm, bình tĩnh, không cường điệu; mọi con số đều lấy từ trang trợ giúp chính thức của YouTube.",
+  "sound_direction": "Narration: calm male Vietnamese voice, VieNeu-TTS preset 'Hai Dang' via an adapted copy of films/adulting/make_voice.py (narration.json keyed y1..y16, one 20 s window per shot, placed at +0.75 s, atempo only if raw > ~18.7 s, cap 1.35). Narrations are 68-75 words each; calibration from out/adulting_voice/report.json: 74-80 words -> 16.75-17.6 s, so expected ~16-17.5 s per chapter with no or minimal atempo. Numbers are written out in words for the TTS (e.g. 'tam nghin gio'). Bed: films/<name>/cues.mjs cloned from films/adulting/cues.mjs - quiet educational bed, room 'hall', MUSIC.intensity low (~.14-.22), slight lift at y5 (hook), y10 (test) and y15 (30-day plan), dip to ~.10 at y14 (burnout), soft resolve at y16. Sparse procedural cues: sticker_pop on label pops, brush_stroke (event 'ink') on title strokes, tick for the y5 stopwatch and y8 calendar, paper_room on panel changes, glint on the y10 trophy and y16 end card, breath_out in y14. Never put a cue on the same frame as a sounding event (double-play). Mix: mix_short.mjs --cues films/<name>/cues.mjs --out out/soundtrack_<name>.wav, then an edited copy of mix_voice.sh (voice loudnorm -16 LUFS, sidechain duck, bed 0.55, -t 321, output out/<name>_final.wav), target -16 LUFS integrated, peak <= -3 dBFS. All sound synthesized in Node, no samples.",
+  "title": "XAY KENH YOUTUBE - 16 BUOC THUC TE",
+  "visual_system": "Engine: go-satori adulting motion-comic kit (films/adulting/adultingkit.py), new prefix 'y' (free per engine research), film.py timeline y1..y16 each n=480 -> N=7680 frames = 320.0 s @24 fps, 1920x1080. Stage: copy films/adulting/stage.py (all-zero finish dict -> db/comp.py:211-212 flat fast path), shots/yN.py 7-line stubs with literal EVENTS. Look: white/slightly warm paper via bg(seed,paper) with 0.4% fbm, median luma ~230-236 (stay below the 246 near-white defect threshold, do not whiten). Black Hershey-outlined ink lines (trumpkit.line/poly/ellipse), flat fills; accent palette magenta (#E0287A-ish, problems/warnings), yellow (#F5C431, ideas/highlights), blue (#2F6FD6, data/correct path); everything else greyscale. Cast: recurring pink-haired chibi host (adultingkit.host, expr talk/calm/smile/think, poses open/point/think/write) at frame-left or right third, small horned red companion (adultingkit.companion) as the action-doer. Props reuse ICONS dict (all 16 chosen keys verified present at adultingkit.py:336) plus new YouTube-specific props drawn procedurally: phone frame, thumbnail easel, retention curve, dashboard tiles, conveyor, calendar grid, money jar bars. Text: ASCII-only (cv2 Hershey turns every non-ASCII char into '?'); Vietnamese only in voice. Title card first ~1 s per chapter, caption bar bottom, max ~4 words per label. Motion (to avoid the 91 frozen-run defects of adulting): continuous camera drift via finish_flat (shake ~1.35, zoom .003-.004), every chapter has at least one always-moving element (pen drawing a curve, conveyor, ticking stopwatch, floating comments), and declare deliberate holds as EVENTS ranges (lf,'hold',{'to':end}). Frames must be pure functions of f (multiprocessing). QA rule set before measuring: probes gate N/A (no hero3 Fig), sync gate vacuous (no hit-type kinds; avoid naming events 'land'/'impact'), style gate via a motion-comic band built with qa.py ref, not the dark fight band. No external assets, no footage, no fonts, no transcript text; numbers sourced to YouTube Help (answer/12843009, 72851, 9314415, 13861714, 11913421, 1311392, 14328491)."
+}
