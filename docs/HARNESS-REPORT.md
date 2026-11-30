@@ -1,5 +1,7 @@
 # BÁO CÁO CUỐI: bộ tài liệu harness cho go-satori
 
+**Báo cáo lịch sử, đóng băng tại PR #1.** Nó mô tả việc kiểm chứng bộ docs ban đầu, không phải trạng thái hiện tại sau các PR #2-#5; các câu hỏi mở và số liệu bên dưới phải được đọc theo mốc đó. Phần còn dùng được cho bảo trì là script kiểm path ở Pha 4a (chạy lại sau khi sửa docs).
+
 Ngày chạy: 2026-11-29. Commit gốc: `26f28f9`. Máy chạy: Windows 11 x86_64, Git Bash, 12 nhân, 16 GB RAM, Python 3.12.12 (dựng bằng `uv`), Node 24.13.0, ffmpeg N-121623.
 Nhãn dùng trong báo cáo: không nhãn = đã xác nhận bằng code hoặc bằng lệnh đã chạy; [S] = suy luận; [?] = chưa kiểm chứng.
 

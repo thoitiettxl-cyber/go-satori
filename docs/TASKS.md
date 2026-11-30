@@ -1,6 +1,10 @@
 # Recipes for recurring tasks
 
-`$P` = `.mm/env/bin/python` (set `P=.mm/env/bin/python` once in the shell) (`docs/DEVELOPMENT.md`), run from the repo root (Windows: `P=.mm/env/Scripts/python.exe`). Each recipe lists files in the order to edit and the check that proves it. Tags: `[S]` = derived from code, not exercised end to end; `[?]` = not run.
+`$P` = `.mm/env/bin/python` (set `P=.mm/env/bin/python` once in the shell) (`docs/DEVELOPMENT.md`), run from the repo root (Windows: `P=.mm/env/Scripts/python.exe`). The new-film skill workflow uses `uv sync` + `uv run python` instead. Each recipe lists files in the order to edit and the check that proves it. Tags: `[S]` = derived from code, not exercised end to end; `[?]` = not run. File/line facts touched by this refresh were checked against main `efb4e73` on 2026-11-30.
+
+## Make a film other than the original
+
+Do not re-time the original as the first step. Start with `.agents/skills/README.md` and follow its order: brief -> shots -> character design -> scene/camera -> fight choreography -> probe QA -> sound -> assemble/film QA. The original mixer and assemble step are written for the original 2848-frame sound timeline and lyric track (`audio/mix.mjs:15`, `tools/film.py:37-40`); for a new film use `.agents/skills/go-sound-and-music/scripts/mix_short.mjs`, `.agents/skills/go-render-and-qa/scripts/assemble.py` and `.agents/skills/go-render-and-qa/scripts/qa.py` as the skills describe. The recipes below are for changing the original film or its engine.
 
 ## Fix how one shot looks (most common)
 
@@ -11,7 +15,7 @@
 
 ## Change a character (look, face, hair, hands)
 
-1. Lane files: Goku `chars/goku_*.py`, kid Goku `chars/kid*.py`, Gohan `chars/gohan*.py` + `chars/fkit.py`, Piccolo `chars/piccolo.py`, Vegeta `chars/vegeta.py`, Frieza `chars/frieza.py`, Bulma/Krillin/Roshi `chars/friends.py`, chibi versions `chars/chibi_*.py`. 3-D body and poses: `db/h3_pose.py`, `db/h3_body.py`; head dispatch `db/h3_head.py:72`.
+1. Lane files: Goku `chars/goku_*.py`, kid Goku `chars/kid*.py`, Gohan `chars/gohan*.py` + `chars/fkit.py`, Piccolo `chars/piccolo.py`, Vegeta `chars/vegeta.py`, Frieza `chars/frieza.py`, Bulma/Krillin/Roshi `chars/friends.py`, chibi versions `chars/chibi_*.py`. 3-D body and poses: `db/h3_pose.py`, `db/h3_body.py`; head dispatch `db/h3_head.py:81`.
 2. Find every shot that uses it: `grep -ln "<module name>" shots/*.py chars/*.py` (there is no dependency tool; `chars/fkit.py` alone is imported by many modules [S]).
 3. Check: lane QA (`$P -m chars.goku_qa sheet`, `mkdir -p qa/chibi && $P chars/chibi_test.py stick goku 9`), then `tools/still.py` on each dependent shot.
 
@@ -31,7 +35,7 @@ Prove the default path byte-identical with `tools/still.py` md5s before treating
 
 ## Add a new character [S]
 
-Not supported by a generic path. Minimum, from code: an entry in `CHAR_BODY` (`db/h3_pose.py:40`) or `Fig(...)` raises `KeyError` (`db/hero3.py:47`); a costume in `VARIANT` (`db/h3_body.py:28`); a head lane branch in `db/h3_head.py:72` plus a `chars/<name>.py` (without it a generic head is drawn silently, `db/h3_head.py:89-90`); default expression in `DEF_EXPR` (`db/h3_head.py:94`); poses in `db/h3_pose.py`. Then use it in a shot and verify with `tools/still.py`. Read `docs/GOTCHAS.md` section 5 first.
+For a new film, start with `.agents/skills/go-character-design/SKILL.md`; for a reference-drawn 2-D puppet use the recipe above. Inside the original hero3 cast there is still no generic path. Minimum, from code: an entry in `CHAR_BODY` (`db/h3_pose.py:40`) or `Fig(...)` raises `KeyError` (`db/hero3.py:47`); a costume in `VARIANT` (`db/h3_body.py:28`); a head lane branch in `db/h3_head.py:81-100` plus a `chars/<name>.py` (without it the built-in head is drawn; a draw-time lane error sets `head_error` at `db/h3_head.py:134-138`); default expression in `DEF_EXPR` (`db/h3_head.py:103`); poses in `db/h3_pose.py`. Then use it in a shot and verify with `tools/still.py`. Read `docs/GOTCHAS.md` section 5 first.
 
 ## Re-time a shot or change the script
 
@@ -60,12 +64,12 @@ Row in `film.py` and `audio/cues.mjs:8`; new `shots/<id>.py` with `class Shot` (
 
 ## Add a dependency
 
-- Python: add it to the micromamba line in `README.md` (the only dependency list; there is no `pyproject.toml` or `requirements.txt`) and say why in the commit. Ask the owner first: the repo's premise is code-only (`docs/DECISIONS.md`).
+- Python: dependency lists now exist in two places: the micromamba line in `README.md` and `pyproject.toml` / `uv.lock` for the uv route. Change both in the same commit (for the uv side use `uv add` so the lock changes too) and say why in the commit. Ask the owner first: the repo's premise is code-only (`docs/DECISIONS.md`).
 - Node: the sound side is deliberately package-free (`audio/inst_core.mjs:1`). Do not add `package.json` without the owner's decision.
 
 ## Add a tool script
 
-Put it in `tools/` AND add a `!tools/<name>` line to `.gitignore` (`.gitignore:15-24`), or it will not be committed. That is a config change: ask first.
+Put it in `tools/` AND add a `!tools/<name>` line to `.gitignore` (`.gitignore:15-29`), or it will not be committed. That is a config change: ask first.
 
 ## Release / build the film
 
