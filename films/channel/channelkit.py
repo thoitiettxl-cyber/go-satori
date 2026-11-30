@@ -59,7 +59,7 @@ def draw_dots(im,n,f,y=900):
 
 def opening_underline(im,f,title):
     p=ease(f/40)
-    line(im,450,150,450+1020*p,150,MAGENTA,9)
+    line(im,450,176,450+1020*p,176,MAGENTA,9)
 
 def scene_y1(im,f):
     host(im,520,790,.94,'talk','open',f)
