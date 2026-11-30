@@ -43,7 +43,6 @@ def finish_frame(im, f, flash=0.0, shake=0.0, zoom=0.0):
         M = np.float32([[z, 0, (1 - z) * W / 2 + dx], [0, z, (1 - z) * H / 2 + dy]])
         im = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
     out = im.astype(f32) / 255.
-    out = np.clip((out - .42) * 1.15 + .42, 0, 1.25)
     n = fbm(H, W, (110, 32), seed=19)
     out *= (1 + .022 * n[..., None])
     if flash > 0:
@@ -365,7 +364,7 @@ def draw_scene(kind, f):
         ellipse(im, 530, 500, 210, 260, '#182a58', '#89a9ff', 5, alpha=.88)
         ellipse(im, 1390, 500, 210, 260, '#431d34', '#ff9a8a', 5, alpha=.88)
         line(im, 960, 130, 960, 930, '#e8e0d4', 5)
-        trump_full(im, 960, 900, 1.08, 'smirk' if f % 40 < 20 else 'point', 'smirk')
+        trump_full(im, 960, 900, 1.08, 'accord' if f % 40 < 20 else 'point', 'smirk')
         caption(im, 'I get along with everybody. Until I do not.')
     elif kind == 'border':
         for i in range(6):

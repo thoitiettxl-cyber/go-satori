@@ -3,7 +3,7 @@ from films.trump.trumpkit import render_shot
 
 class TrumpShot:
     n = 80
-    finish = dict(bloom=.26, bloom_thr=.72, grain=.032, vig=.20, ca=1.1, sat=.94, soft=.12)
+    finish = dict(bloom=.26, bloom_thr=.72, grain=.018, vig=.20, ca=1.1, sat=1.04, soft=.12)
     def setup(s):
         pass
     def frame(s, f):
