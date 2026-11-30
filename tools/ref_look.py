@@ -39,6 +39,7 @@ def ink_of(rgb):
 def families(rgb, m, k=14):
     """flat colour families of a figure: k-means in Lab on non-ink pixels, clusters closer than dE 9 merged; -> [(hex, share, lab)]"""
     px = rgb[m & ~ink_of(rgb)]
+    if len(px) < 50: return []                                                      # an all-ink silhouette: no colour families (palette still reports ink_share / ink_hex)
     if len(px) > 120000: px = px[np.random.default_rng(7).choice(len(px), 120000, replace=False)]
     L = lab(px); crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, .5); cv2.setRNGSeed(7)
     _, lb, C = cv2.kmeans(L.astype(np.float32), k, None, crit, 3, cv2.KMEANS_PP_CENTERS); lb = lb.ravel(); share = np.bincount(lb, minlength=k) / len(lb)
@@ -79,7 +80,7 @@ def cmd_palette(a):
     ik = ink_of(rgb) & m; out.append(dict(ink_share=round(float(ik.sum() / m.sum()), 4), ink_hex='#%02x%02x%02x' % tuple(int(v) for v in np.median(rgb[ik], 0)) if ik.any() else None,
                                          note='near-black regions (black hair, dark cloth darker than V .18) are counted as ink, not as a family: if ink_share is well above ~0.10, give those regions a base near ink_hex'))
     os.makedirs(a.out, exist_ok=True); json.dump(out, open(os.path.join(a.out, 'palette.json'), 'w'), indent=1)
-    sw = np.zeros((40, 40 * len(F), 3), np.uint8)
+    sw = np.zeros((40, 40 * max(1, len(F)), 3), np.uint8)
     for i, (hx, s, c) in enumerate(F): sw[:, i * 40:(i + 1) * 40] = [int(hx[j:j + 2], 16) for j in (5, 3, 1)]
     cv2.imwrite(os.path.join(a.out, 'palette.jpg'), sw)
     for o in out: print(json.dumps(o))
@@ -96,8 +97,13 @@ def cmd_draw(a):
         from db.cam import Camera3D
         from db.sheet2d import rig_pose
         ch, _, pn = a.hero3.partition(':'); F = Fig(ch).pose(HP(pn) if pn else HP()).place(0, 0, 0, heading=math.pi); hz = F.skel().H
-        pose, _ = rig_pose(pp.S, F, Camera3D((0, -4.2 * hz / 1.76, .95 * hz / 1.76), (0, 0, .95 * hz / 1.76), focal=1500.))
-    L = pp.draw(h=pp.height * hh, at=pp.feet * hh, pose=pose, w=w, hh=hh)
+        try: pose, _ = rig_pose(pp.S, F, Camera3D((0, -4.2 * hz / 1.76, .95 * hz / 1.76), (0, 0, .95 * hz / 1.76), focal=1500.))
+        except ValueError as ex: sys.exit(str(ex))
+    at = pp.feet * hh
+    if pose:                                                                        # a pose may leave the reference's canvas (a kick, raised arms): grow the card to fit, keep the scale
+        x0, y0, x1, y1 = pp.bbox(h=pp.height * hh, at=at, pose=pose); m = .03 * hh; dx = max(0., m - x0); dy = max(0., m - y0)
+        at = at + (dx, dy); w = int(math.ceil(max(w, x1 + dx + m))); hh = int(math.ceil(max(hh, y1 + dy + m)))
+    L = pp.draw(h=pp.height * 1080, at=at, pose=pose, w=w, hh=hh)
     img = np.empty(L.shape[:2] + (3,), np.float32); img[:] = np.array(CARD, np.float32) / 255; img = img * (1 - L[..., 3:4]) + L[..., :3]
     os.makedirs(a.out, exist_ok=True); n = a.name or os.path.splitext(os.path.basename(a.spec))[0]
     cv2.imwrite(os.path.join(a.out, n + '.png'), comp.to8(np.clip(img, 0, 1), 0)[..., ::-1]); cv2.imwrite(os.path.join(a.out, n + '_a.png'), np.clip(L[..., 3] * 255 + .5, 0, 255).astype(np.uint8))
@@ -124,7 +130,7 @@ def score(refp, rp, alpha=None):
     rr, R0 = figure(refp); rgb = imread(rp); a = cv2.imread(alpha, 0) if alpha else rmask(rp, rgb); M = a > 127
     out = {}; out['S1'], out['area_iou'] = s1(R0, M)
     F = families(rr, R0); G = families(rgb, M)
-    out['S2'] = round(float(sum(s * min(np.linalg.norm(c - g[2]) for g in G) for _, s, c in F) / max(1e-6, sum(s for _, s, _ in F))), 2)
+    out['S2'] = round(float(sum(s * min(np.linalg.norm(c - g[2]) for g in G) for _, s, c in F) / max(1e-6, sum(s for _, s, _ in F))), 2) if F and G else None
     fig = a > 240; ink = ink_of(rgb); near = cv2.dilate(ink.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; m = cv2.erode((fig & ~near).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     px = rgb[m]; cs, lb = clusters(px); n = max(1, len(px)); big = [i for i, (c, q) in enumerate(cs) if q >= .01 * n]; out['S3'] = round(1 - sum(cs[i][1] for i in big) / n, 4); out['flat_colours'] = len(big)
     full = np.zeros(m.shape, np.int32); full[m] = lb + 1; amax = .0005 * fig.sum(); sp = 0
@@ -183,7 +189,7 @@ def cmd_sheet(a):
     for c in a.cols:
         n, _, p = c.partition('='); rgb, M = figure(p); o = score(a.ref, p); im = label(crop(rgb, M, 640), n)
         im = np.pad(im, ((0, 70), (0, 0), (0, 0)), constant_values=255)
-        for j, t in enumerate(['S1 %.2f  S2 %.1f  S3 %.3f' % (o['S1'], o['S2'], o['S3']), 'S4 %d  S5 %s  S6 %.2f' % (o['S4'], o['S5'], o['S6']), '%d/6 pass' % sum(o['pass'].values())]):
+        for j, t in enumerate(['S1 %.2f  S2 %s  S3 %.3f' % (o['S1'], o['S2'], o['S3']), 'S4 %d  S5 %s  S6 %.2f' % (o['S4'], o['S5'], o['S6']), '%d/6 pass' % sum(o['pass'].values())]):
             cv2.putText(im, t, (8, 662 + 22 * j), cv2.FONT_HERSHEY_SIMPLEX, .55, (20, 20, 20), 1)
         cols.append(im)
     S = hstack(cols)

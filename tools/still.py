@@ -1,4 +1,4 @@
-"""python tools/still.py d4 40 [80 ...] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale .5] [--out DIR] [--style toei]
+"""python tools/still.py d4 40 [80 ...] [--crop x,y[,w,h]] [--sheet] [--strip a:b:step] [--raw] [--scale .5] [--out DIR] [--style toei|d2]
 Finished stills of a shot -> qa/<shot>/fNNNN.jpg.  --sheet = one contact sheet (3 per row, 640 wide).
 --strip 20:44:2 = consecutive-frame sheet for judging motion.  Crops are 1:1 (600x450 default)."""
 import sys, os, importlib, argparse, time

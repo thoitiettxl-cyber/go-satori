@@ -4,7 +4,7 @@
 44-45 the palm is on the chest: nothing.  46-47 Goku is gone, bottom left.  48-49 行け.  50-55 white, held: his outline, a line of light through it, a point of light in the chest.
 56-59 EGO, white in the moon, a man standing before it.  60 the E breaks (no sound from here).  68-79 GO, clean and white, the man standing, wind."""
 import numpy as np, cv2, math, os
-from db import W, H as HH, comp, kit
+from db import W, H as HH, comp, kit, style
 from db.paint import rgb, f32, fbm, smooth, mix, grid
 from db.ink import Cel, spl, over_roi
 from db.cam import Camera3D
@@ -90,7 +90,7 @@ class Shot:
     def fig(self, key, make):
         """a drawn layer (or (layer, extra...)): kept in memory, and on disk as 8-bit so every frame stays quick"""
         if key in self._l: return self._l[key]
-        p = 'cache/d6f_%s_%s.npz' % (FVER, '_'.join(str(k) for k in key)) if isinstance(key, tuple) else 'cache/d6f_%s_%s.npz' % (FVER, key)
+        p = 'cache/d6f_%s_%s.npz' % (FVER, '_'.join(str(k) for k in key)) if isinstance(key, tuple) else 'cache/d6f_%s_%s.npz' % (FVER, key); p = style.key(p)          # a style preview keeps its own figures
         if os.path.exists(p):
             q = np.load(p); x0, y0, x1, y1 = [int(v) for v in q['b']]; L = np.zeros((HH, W, 4), f32); L[y0:y1, x0:x1] = q['a'].astype(f32) / 255.; v = (L, q['e']) if 'e' in q.files and len(q['e']) else L
         else:

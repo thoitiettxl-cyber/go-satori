@@ -27,6 +27,8 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 | Band | `node audio/band.mjs all` | yes, 753 s |
 | Mix | `node --expose-gc audio/mix.mjs` -> `out/soundtrack.wav` | yes, 379 s, -14.05 LUFS |
 | Assemble | `$P tools/film.py --assemble --crf 16` -> `dist/go.mp4`. Partial preview: `FORCE=1 $P tools/film.py --assemble --crf 16 --out dist/preview.mp4` (without `--out`, `FORCE=1` overwrites `dist/go.mp4` with an incomplete cut) | `FORCE=1` forms yes (only h5 rendered, 27 s each). Standard form without `FORCE` [?]: it needs all 41 `out/<id>.mkv`; with h5 only it exits 1 by design |
+| Character look lab / Toei preview | `$P tools/char_lab.py --char goku|vegeta [--style toei] --out qa/char_lab/<name>`; score/sheet with `tools/char_score.py` / `tools/char_sheet.py --char ...`; stills also accept `--style toei` | [?] not re-run on this branch |
+| Opt-in 2-D puppet comparison | `$P tools/render.py <id> --style d2 --diag qa/<id>diag_d2 --out out/<id>_d2.mkv` after a default `--diag` render, then `$P tools/d2_compare.py <original>.mkv <d2>.mkv --diag-a ... --diag-b ... --cuts ... --out ...` | yes on g7 (details `look/goku_d2/README.md`) |
 | Checks | `node audio/band.mjs check`, `node audio/sfx_lib.mjs list`, `$P -m chars.goku_qa sheet`, `$P tools/pops.py dist/go.mp4` | all yes |
 | Test / lint | none exist | - |
 
@@ -34,9 +36,9 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 
 - `film.py`: the timeline, 41 `(id, first frame, frames)`, `N = 2800`; asserts contiguity (`film.py:13`).
 - `shots/<id>.py`: one `class Shot` per shot (`id`, `n`, `finish`, `EVENTS`, `setup()`, `frame(f)`); `shots/<id>_fig.py` = hook files.
-- `chars/`: characters (Goku, kid Goku, Gohan, Piccolo, Vegeta, Frieza, friends, chibi family) and per-shot placements `chars/figs_lead.py`. `chars/d2/`: 2-D cel specs drawn from references (`db/sheet2d.py`), not used by any shot yet.
-- `db/`: picture engine: paint/comp/ink/cam, 3-D fighters `hero3.py` + `h3_*.py`, `ki*`, `phys*`, `land*`, `sky*`, `letters*`, props.
-- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `sheet.sh`, `rough.sh`; character look lab `char_lab.py`, `char_score.py`, `char_sheet.py`; reference-to-drawing loop `ref_look.py`.
+- `chars/`: characters (Goku, kid Goku, Gohan, Piccolo, Vegeta, Frieza, friends, chibi family) and per-shot placements `chars/figs_lead.py`. `chars/d2/`: 2-D cel specs drawn from references (`db/sheet2d.py`); `chars/d2/goku_bare34.py` is used only when rendering with `--style d2` (experimental, shot g7).
+- `db/`: picture engine: paint/comp/ink/cam, 3-D fighters `hero3.py` + `h3_*.py` (optional `--style d2` puppet replacement via `d2fig.py`), `ki*`, `phys*`, `land*`, `sky*`, `letters*`, props.
+- `tools/`: `still.py`, `render.py`, `film.py` (batch + assemble), `events.py`, `srt.py`, `look.py`, `pops.py`, `d2_compare.py`, `sheet.sh`, `rough.sh`; character look lab `char_lab.py`, `char_score.py`, `char_sheet.py`; reference-to-drawing loop `ref_look.py`.
 - `refs/`: model-sheet references (generated images, looked at only, never loaded by the film); `look/`: look studies and proof sheets (`look/ref2d/README.md`).
 - `audio/`: `make_score.mjs` -> `score.json`; `voice*.mjs`; `band.mjs` + `band_arr.mjs` + `inst_*.mjs`; `sfx_*.mjs` + `cues.mjs`; `mix.mjs`. `audio/v1/`, `voice_tract_v1.mjs` = legacy.
 - `cache/` plates, `out/` shot videos + stems, `qa/` stills, `dist/` final: all git-ignored except `.gitkeep`.
@@ -54,7 +56,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 
 ## 5. Forbidden and dangerous
 
-- Do not add image files, audio samples, fonts, ML models or npm packages: it breaks the project premise (`README.md`). Ask the owner.
+- Do not add image files, audio samples, fonts, ML models or npm packages as film inputs: it breaks the project premise (`README.md`). Ask the owner. References under `refs/` and proof/look studies under `look/` may be tracked only as documentation that the film never loads.
 - Do not push to `main`; work on a branch and open a PR.
 - Deleting `cache/` is safe but slow [S]: plates are rebuilt on first use (g3 setup took 228 s cold vs 1.2 s cached).
 - `node audio/make_score.mjs`, `node audio/cues.mjs`, `node audio/voice_fit.mjs` rewrite TRACKED files (`audio/score.json`, `audio/events_draft.json`, `audio/voice_vowels.mjs`; the first two ran and were identical, `voice_fit` not run [?]). Run `git diff --ignore-cr-at-eol --stat` after them.

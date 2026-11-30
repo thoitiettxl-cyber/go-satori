@@ -1,7 +1,7 @@
 """c4 LIGHT BEFORE SOUND.  Level horizon at 792 (c1's sea).  0-16 a hair line is drawn along the far ridge; 16-30 nothing; 30 the ridge comes up off the line, unzips, turns to light;
 40 the pressure front races over the sea; 52 Piccolo throws himself round Gohan; 60 it arrives: the first sound.  White, two silhouettes, the cape goes to ribbons; 72 white thins to violet smoke."""
 import numpy as np, cv2, math, os
-from db import W, H, comp, kit, moon as M
+from db import W, H, comp, kit, moon as M, style
 from db.paint import rgb, f32, smooth
 from db.ink import Cel
 from db.phys import *
@@ -155,7 +155,7 @@ class Shot:
     def figs(self):
         """lunge keys and the child's drawings: still, then 44 46 48 50 52 54 on twos (shoulders go up, he rocks back, arms come up)"""
         from db.hero3 import Fig, POSES, mix_pose
-        fn = 'cache/c4_figs_v8.npz'
+        fn = style.key('cache/c4_figs_v8.npz')                                         # a style preview keeps its own figures
         if os.path.exists(fn): z = np.load(fn); self.G = [z['g%d' % i] for i in range(8)]; self.Pl = [z['p%d' % i] for i in range(3)]; return
         G = []; rim0 = dict(dir=(.75, .5, -.6), col='#8a5cf0', thr=.55, amt=.8); rim1 = dict(dir=(.0, .35, -.95), col='#e6d2ff', thr=.34, amt=1.); S_, B_, X_ = POSES['stand'], POSES['lean_back'], POSES['block_cross']; up = dict(S_, cL=(5, 0), cR=(5, 0)); seqs = [(S_, 0, 0), (S_, 0, 1), (mix_pose(up, B_, .14), 2, 1), (mix_pose(up, B_, .42), 4, 1), (mix_pose(S_, B_, .66), 6, 1), (mix_pose(mix_pose(S_, B_, .66), X_, .42), 8, 1), (mix_pose(mix_pose(S_, B_, .5), X_, .80), 9, 1), (mix_pose(mix_pose(S_, B_, .36), X_, .94), 10, 1)]
         for pose, wd, lit in seqs:
