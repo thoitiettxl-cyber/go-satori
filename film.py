@@ -1,6 +1,6 @@
-"""WHITE HOUSE: THE REBUILD timeline: 42 shots x 240 frames = 10,080 frames (420 s) at 24 fps / 144 BPM."""
-SHOTS = [(f'w{i}', (i - 1) * 240, 240) for i in range(1, 43)]
+"""ADULTING SKILLS procedural motion-comic timeline: 24 shots x 480 frames = 11,520 frames (480 s) at 24 fps / 144 BPM."""
+SHOTS = [('v1', 0, 480), ('v2', 480, 480), ('v3', 960, 480), ('v4', 1440, 480), ('v5', 1920, 480), ('v6', 2400, 480), ('v7', 2880, 480), ('v8', 3360, 480), ('v9', 3840, 480), ('v10', 4320, 480), ('v11', 4800, 480), ('v12', 5280, 480), ('v13', 5760, 480), ('v14', 6240, 480), ('v15', 6720, 480), ('v16', 7200, 480), ('v17', 7680, 480), ('v18', 8160, 480), ('v19', 8640, 480), ('v20', 9120, 480), ('v21', 9600, 480), ('v22', 10080, 480), ('v23', 10560, 480), ('v24', 11040, 480)]
 START = {s: a for s, a, n in SHOTS}
 LEN = {s: n for s, a, n in SHOTS}
-N = 10080
+N = 11520
 assert all(a + n == b for (_, a, n), (_, b, _) in zip(SHOTS, SHOTS[1:])) and SHOTS[-1][1] + SHOTS[-1][2] == N

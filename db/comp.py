@@ -208,16 +208,20 @@ def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, v
     """TV-anime compositing finish: soft diffusion (pro-mist), thresholded bloom, corner chromatic split, vignette, shoulder, grain.
     grade = (shadow_hex, mid_gain_rgb, high_hex, amt) gentle split tone.  img float RGB, may exceed 1."""
     img = np.maximum(img.astype(f32), 0); h, w = img.shape[:2]
+    if soft == 0 and bloom == 0 and ca == 0 and grain == 0 and vig == 0 and lift == 0 and grade is None and sat == 1 and not shoulder:
+        return np.clip(img, 0, 1)                         # clean flat-cel fast path for motion-comic films
     L = lum(img)
-    q = cv2.resize(img, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
-    if soft > 0:                                  # diffusion filter: lifts light areas over their neighbours
-        d = cv2.GaussianBlur(q, (0, 0), 11); d = cv2.resize(d, (w, h), interpolation=cv2.INTER_LINEAR)
-        img = img + (np.maximum(img, 1 - (1 - np.clip(img, 0, 1)) * (1 - np.clip(d, 0, 1) * .5)) - img) * soft
-    hi = np.clip((L - bloom_thr) / (1 - bloom_thr), 0, 2)[..., None] * np.clip(img, 0, 1.6)
-    q = cv2.resize(hi, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
-    b = .4 * cv2.GaussianBlur(q, (0, 0), 2.2) + .34 * cv2.GaussianBlur(q, (0, 0), 7) + .3 * cv2.GaussianBlur(q, (0, 0), 22)
-    b = cv2.resize(b, (w, h), interpolation=cv2.INTER_LINEAR) * rgb(halation) * bloom
-    img = 1 - (1 - np.minimum(img, 1.3)) * (1 - np.clip(b, 0, .95))
+    if soft > 0 or bloom > 0:
+        q = cv2.resize(img, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+        if soft > 0:                              # diffusion filter: lifts light areas over their neighbours
+            d = cv2.GaussianBlur(q, (0, 0), 11); d = cv2.resize(d, (w, h), interpolation=cv2.INTER_LINEAR)
+            img = img + (np.maximum(img, 1 - (1 - np.clip(img, 0, 1)) * (1 - np.clip(d, 0, 1) * .5)) - img) * soft
+        if bloom > 0:
+            hi = np.clip((L - bloom_thr) / (1 - bloom_thr), 0, 2)[..., None] * np.clip(img, 0, 1.6)
+            q = cv2.resize(hi, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+            b = .4 * cv2.GaussianBlur(q, (0, 0), 2.2) + .34 * cv2.GaussianBlur(q, (0, 0), 7) + .3 * cv2.GaussianBlur(q, (0, 0), 22)
+            b = cv2.resize(b, (w, h), interpolation=cv2.INTER_LINEAR) * rgb(halation) * bloom
+            img = 1 - (1 - np.minimum(img, 1.3)) * (1 - np.clip(b, 0, .95))
     if ca > 0:
         for c, s in ((0, 1 + ca / 1900.), (2, 1 - ca / 1900.)):
             img[..., c] = cv2.warpAffine(img[..., c], np.float32([[s, 0, (1 - s) * w / 2], [0, s, (1 - s) * h / 2]]), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
