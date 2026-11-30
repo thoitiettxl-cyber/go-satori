@@ -209,6 +209,8 @@ def scene_draw(kind,f,shotnum):
         press_room(im,f)
     elif kind=='final':
         whitehouse(im,960,800,1.05,scaffold=1,crane=f*.04,dark=False); network(im,960,390,.7,f,shield=True); text(im,'THE HOUSE BEING REBUILT',960,145,1.25,'#f4c451',3,True)
+        for j,src in enumerate(['SOURCES: SEMAFOR / MS NOW / AXIOS / AP / WASHINGTON POST','CBS / SCOTUSBLOG / SUPREME COURT / WHITE HOUSE','COMMUNITY: REDDIT / HACKER NEWS / POLYMARKET / GITHUB']):
+            text(im,src,960,205+j*38,.38,'#b9b6c8',1,True)
     else:
         whitehouse(im,960,800,.9); text(im,kind.upper(),960,190,1.2,'#f4c451',3,True)
     return im
