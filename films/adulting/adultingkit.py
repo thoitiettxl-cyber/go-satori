@@ -44,7 +44,7 @@ def shadow(im,x,y,rx,alpha=.16): ellipse(im,x,y,rx,rx*.18,'#777777','#777777',0,
 
 def host(im,x,y,s=1.0,expr='talk',pose='open',f=0,alpha=1.0):
     s*=1.12
-    bob=4*math.sin(f*.12)
+    bob=7*math.sin(f*.12)
     y+=bob
     shadow(im,x,y+118*s,82*s,.22*alpha)
     # legs and shoes
@@ -64,8 +64,8 @@ def host(im,x,y,s=1.0,expr='talk',pose='open',f=0,alpha=1.0):
         line(im,x+43*s,y+8*s,x+86*s,y+44*s,SKIN,int(15*s)); line(im,x+85*s,y+43*s,x+118*s,y+55*s,INK,int(4*s))
         line(im,x-43*s,y+8*s,x-70*s,y+48*s,SKIN,int(15*s))
     else:
-        line(im,x+43*s,y+8*s,x+83*s,y+38*s+7*math.sin(f*.18),SKIN,int(15*s))
-        line(im,x-43*s,y+8*s,x-83*s,y+38*s-7*math.sin(f*.18),SKIN,int(15*s))
+        line(im,x+43*s,y+8*s,x+83*s,y+38*s+12*math.sin(f*.18),SKIN,int(15*s))
+        line(im,x-43*s,y+8*s,x-83*s,y+38*s-12*math.sin(f*.18),SKIN,int(15*s))
     # head
     ellipse(im,x,y-80*s,53*s,62*s,SKIN,INK,int(5*s),alpha=alpha)
     # pink angular hair cap
@@ -93,7 +93,7 @@ def host(im,x,y,s=1.0,expr='talk',pose='open',f=0,alpha=1.0):
 
 def companion(im,x,y,s=1.0,f=0,pose='sit'):
     # small horned red dragon-like companion, deliberately simpler than the reference mascot
-    y+=5*math.sin(f*.1+1)
+    y+=7*math.sin(f*.1+1)
     shadow(im,x,y+75*s,70*s)
     ellipse(im,x,y,56*s,67*s,'#d94a45',INK,int(5*s))
     ellipse(im,x,y+15*s,34*s,41*s,'#f0b266',INK,int(3*s))
@@ -368,5 +368,5 @@ def render_shot(sid,f):
     ICONS[kind](im,f)
     title_card(im,num,title,group)
     flash=.12 if f==0 else 0
-    zoom=.00035 if kind not in ('intro','outro') else .0007
-    return finish_flat(im,f,flash=flash,shake=.22,zoom=zoom)
+    zoom=.003 if kind not in ('intro','outro') else .004
+    return finish_flat(im,f,flash=flash,shake=1.35,zoom=zoom)
