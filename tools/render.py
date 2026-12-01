@@ -41,6 +41,7 @@ def one(f):
     if RAW:
         import cupy as cp
         if isinstance(im, cp.ndarray): im = cp.asnumpy(im)          # the one host download of a gpu-resident frame: IPC needs host memory
+        cp.get_default_memory_pool().free_all_blocks()              # keep the worker's pool inside the vram budget across frames
         return f, np.ascontiguousarray(im, np.float32)              # finishing happens in the parent, on the GPU (one CUDA context, overlapped)
     im = comp.to8(comp.finish(im, f, **getattr(S, 'finish', {})), f); return f, im
 
@@ -62,7 +63,7 @@ if __name__ == '__main__':
         with Pool(a.jobs, init, (a.shot, a.style, a.diag, True)) as pool:
             for f, im in pool.imap(one, range(*r), chunksize=2):
                 u8 = gpu.to8_g(gpu.finish_g(cp.asarray(im), f, **fk), f)
-                p.stdin.write(cp.asnumpy(u8).tobytes())
+                p.stdin.write(cp.asnumpy(u8).tobytes()); cp.get_default_memory_pool().free_all_blocks()
     else:
         with Pool(a.jobs, init, (a.shot, a.style, a.diag)) as pool:
             for f, im in pool.imap(one, range(*r), chunksize=2): p.stdin.write(im.tobytes())

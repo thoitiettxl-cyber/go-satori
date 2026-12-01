@@ -390,6 +390,8 @@ def add(base, light, protect=None, amt=1.):
 
 
 def displace(img, dx, dy):
+    import cupy as cp
+    if isinstance(img, cp.ndarray): img = cp.asnumpy(img)            # cv2 remap is cpu-side
     x, y = grid(*img.shape[:2]); return cv2.remap(img, x + dx.astype(f32), y + dy.astype(f32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
 

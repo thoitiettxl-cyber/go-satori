@@ -33,7 +33,14 @@ def soft(b, s, amt=1.0):
     return b + (o - b) * amt
 
 
+def _host(img):
+    """cv2-based frame utilities are cpu-side: a gpu-resident GA frame downloads here once, computed as usual"""
+    import cupy as cp
+    return cp.asnumpy(img) if isinstance(img, cp.ndarray) else img
+
+
 def blur(img, s):
+    img = _host(img)
     if s <= .3: return img
     if s > 12:
         q = 2 if s < 24 else 4 if s < 60 else 8
@@ -85,6 +92,7 @@ def disc_kernel(radius=7.8, rim=.25):
 
 def bokeh(layer, radius=7.8, ca=1.0):
     """disc-aperture defocus of a premultiplied RGBA layer plus ~1px red/blue split"""
+    layer = _host(layer)
     out = cv2.filter2D(layer, -1, disc_kernel(radius), borderType=cv2.BORDER_REPLICATE)
     if ca > 0:
         h, w = out.shape[:2]
@@ -95,6 +103,7 @@ def bokeh(layer, radius=7.8, ca=1.0):
 
 def cam2d(img, cx=W / 2, cy=H / 2, zoom=1.0, rot=0.0, w=W, h=H, interp=cv2.INTER_LINEAR, border=cv2.BORDER_REFLECT_101):
     """stand camera over a (possibly larger) painting: (cx,cy) in painting px lands at frame centre"""
+    img = _host(img)
     c, s = math.cos(rot) / zoom, math.sin(rot) / zoom
     M = np.float32([[c, -s, cx - c * w / 2 + s * h / 2], [s, c, cy - s * w / 2 - c * h / 2]])
     fl = interp | cv2.WARP_INVERSE_MAP

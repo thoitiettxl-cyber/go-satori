@@ -92,3 +92,9 @@ Two silent-corruption traps cost hours; both are now guarded in `db/kigpu.py`/`d
 | `UnicodeDecodeError: 'charmap' codec` in new Python code | `open()` of a text file without `encoding='utf-8'` | add the encoding (`docs/GOTCHAS.md` section 2) |
 | QA script exits 0 but no image | `qa/<lane>/` missing, `cv2.imwrite` failure ignored | `mkdir -p qa/<lane>` |
 | `micromamba: command not found` | not installed | install micromamba (README link) or use the uv route |
+
+### CUDA round-2 traps (glue residency era, 2026-12-01)
+- `GA` (db/gpu.py) auto-uploads numpy operands in mixed ufuncs but cv2 uses the buffer protocol, not `__array__`: cv2 on a GA array fails loudly with `(-5:Bad argument)`. cv2-on-frame call sites that can sit after the first ki contact must be converted by hand (host-convert the alpha, or use the gpu twin). gpu warpAffine kernels take the dst->src map: pass `cv2.invertAffineTransform(M)`, not the cv2 matrix.
+- Effect functions whose inputs feed cpu-side cv2 feature extraction (aura/lit/light_on masks, distance transforms) must host-convert just the alpha channel early; the rgb chains can still read the resident layer zero-copy.
+- cupy memory pools cache per process: multi-worker renders climb past 3 GiB without `cp.get_default_memory_pool().free_all_blocks()` per frame (tools/render.py does this in both the worker and the parent loop).
+- nvidia-smi `memory.used` on WDDM is machine-wide and per-process memory is [N/A]: measure vram peaks only on an otherwise idle gpu.
