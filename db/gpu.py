@@ -60,6 +60,12 @@ class GA(_GAbase):
         a = _cp.asnumpy(self.view(_cp.ndarray))
         return a.astype(dtype) if dtype is not None else a
 
+    def copy(self, *a, **k):
+        return _cp.ndarray.copy(self.view(_cp.ndarray), *a, **k).view(GA)
+
+    def astype(self, dtype, *a, **k):
+        return _cp.ndarray.astype(self.view(_cp.ndarray), dtype, *a, **k).view(GA)
+
 
 def ga(x):
     """numpy/cupy array -> GA view (float32); passes GA through"""
@@ -226,13 +232,21 @@ def resize_linear(img, dw, dh):
 
 
 def warp_affine(img, Minv):
-    """cv2.warpAffine(img, M, (w,h), INTER_LINEAR, BORDER_REFLECT_101) given Minv = dst->src map; img cupy"""
+    """cv2.warpAffine(img, M, (w,h), INTER_LINEAR, BORDER_REFLECT_101) given Minv = dst->src map; img cupy; result stays GA so frame-level residency propagates through warps"""
     import cupy as cp
     h, w = img.shape[:2]; c = _c3(img)
     out = cp.empty_like(img)
     M = cp.asarray(np.ascontiguousarray(Minv, dtype=f32))
     _launch(_kernels().get_function('warpa'), h, w, (img, M, out, h, w, c))
-    return out
+    return out.view(GA)
+
+
+def warpf(img, M, w, h):
+    """cv2.warpAffine(img, M, (w, h), INTER_LINEAR, BORDER_REFLECT_101) dispatch: on-device for a gpu-resident frame (the kernel takes the dst->src map), cv2 otherwise"""
+    import cupy as cp, cv2
+    if isinstance(img, cp.ndarray):
+        return warp_affine(cp.ascontiguousarray(img, cp.float32), cv2.invertAffineTransform(M.astype(np.float64)))
+    return cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
 
 def lumg(img):
@@ -253,7 +267,7 @@ def bloom_g(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6
     if col is not None:
         from .ki_core import C
         o = o * cp.asarray(C(col), cp.float32)
-    return resize_linear(cp.ascontiguousarray(o, cp.float32), w, h) * amt
+    return (resize_linear(cp.ascontiguousarray(o, cp.float32), w, h) * amt).view(GA)
 
 
 # ------------------------------------------------------------ finishing

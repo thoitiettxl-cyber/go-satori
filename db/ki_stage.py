@@ -29,7 +29,8 @@ def rooted(pose_fn, foot_fn, n, body_fig, p0, heading, f0=0):
 
 def shaken(img, dx, dy, zoom=None):
     zoom = max(1.004, 1.003 + 2.1 * max(abs(dx) / W, abs(dy) / H)) if zoom is None else zoom
-    return cv2.warpAffine(img, np.float32([[zoom, 0, dx + (1 - zoom) * W / 2], [0, zoom, dy + (1 - zoom) * H / 2]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    from .gpu import warpf
+    return warpf(img, np.float32([[zoom, 0, dx + (1 - zoom) * W / 2], [0, zoom, dy + (1 - zoom) * H / 2]]), W, H)
 
 
 def kick(f, hits, amp=9., decay=2.6, seed=1):

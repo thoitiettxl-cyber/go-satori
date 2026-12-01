@@ -367,6 +367,7 @@ def put(base, layer, op=1.):
         from . import gpu as _gpu
         if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
         if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
+        return (base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op).view(_gpu.GA)
     return base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op
 
 
@@ -378,6 +379,9 @@ def stack(*ls):
     if any(isinstance(l, cp.ndarray) for l in ls):
         from . import gpu as _gpu
         ls = [l if isinstance(l, cp.ndarray) else _gpu.ga(l) for l in ls]
+        o = ls[0]
+        for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
+        return o.view(_gpu.GA)
     o = ls[0]
     for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
     return o

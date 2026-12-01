@@ -11,6 +11,8 @@ def over(base, layer, op=1.0):
         from . import gpu as _gpu
         if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
         if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
+        a = layer[..., 3:4] * op
+        return (base * (1 - a) + layer[..., :3] * op).view(_gpu.GA)
     a = layer[..., 3:4] * op
     return base * (1 - a) + layer[..., :3] * op
 
