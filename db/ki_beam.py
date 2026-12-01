@@ -1,6 +1,7 @@
 """ki beam: axes (2-D path with widening radius, or true 3-D through a Camera3D), bodies with streams and licks, double helix, collars,
 muzzle, impact, parted flow, clash, volleys, view from inside.  m = length along the beam measured in beam radii (perspective-true)."""
 from .ki_core import *
+from .ki_core import smax_d
 
 
 class Axis2:
@@ -241,7 +242,7 @@ def disc(F, cx, cy, r, seed, t, asp=1., rot=0., lv=(1., .86, .66, .42), wob=.06,
     a = np.linspace(0, TAU, 73); ca, sa = math.cos(rot), math.sin(rot)
     for l, q in enumerate(lv[:F.L]):
         rr = r * q * (1 + wob * noise(np.cos(a) * 1.7, np.sin(a) * 1.7, t * 3, seed + l)); x, y = np.cos(a) * rr, np.sin(a) * rr * asp; P = np.stack([cx + x * ca - y * sa, cy + x * sa + y * ca], -1); m = np.zeros((F.h, F.w), np.uint8); cv2.fillPoly(m, [np.round((P - [F.ox, F.oy]) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
-        d = cv2.distanceTransform((m > 127).astype(np.uint8), cv2.DIST_L2, 3) - cv2.distanceTransform((m <= 127).astype(np.uint8), cv2.DIST_L2, 3) + (m.astype(f32) / 255. - .5); _smax(F.D[l], np.ascontiguousarray(d.astype(f32)), float(k))
+        d = cv2.distanceTransform((m > 127).astype(np.uint8), cv2.DIST_L2, 3) - cv2.distanceTransform((m <= 127).astype(np.uint8), cv2.DIST_L2, 3) + (m.astype(f32) / 255. - .5); smax_d(F.D[l], d.astype(f32), k)
     return F
 
 

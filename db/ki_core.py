@@ -74,6 +74,9 @@ def _nimg(h, w, sx, sy, ox, oy, z, octs, o):
 
 def nimg(h, w, scale, z=0., seed=0, octs=2, q=4, ax=1., ay=1., ox=0., oy=0.):
     """noise picture; feature size scale px (ax / ay stretch), ox / oy px offset (scroll)"""
+    if _use_gpu():
+        from . import kigpu
+        return kigpu.nimg_g(h, w, scale, z, seed, octs, q, ax, ay, ox, oy)
     hh, ww = h // q + 2, w // q + 2; o = np.empty((hh, ww), f32); sx, sy = scale * ax, scale * ay
     _nimg(hh, ww, q / sx, q / sy, ox / sx, oy / sy, float(z) + seed * 37.17, octs, o)
     return cv2.resize(o, (ww * q, hh * q), interpolation=cv2.INTER_LINEAR)[:h, :w]
@@ -106,6 +109,33 @@ class Path:
 def normals(P):
     T = np.gradient(P, axis=0); T /= np.hypot(T[:, 0], T[:, 1])[:, None] + 1e-9; return np.stack([T[:, 1], -T[:, 0]], -1)
 
+
+
+def _use_gpu():
+    try:
+        from . import gpu
+        return gpu.available()
+    except Exception:
+        return False
+
+
+def xp_arr(a):
+    """numpy array -> float32 cupy when ki fields live on the GPU (so np.minimum(F.D, xp_arr(x)) works on either backend).
+    float32 matters: cupy type promotion would otherwise upcast the field to float64 and the fp32 kernels would misread it"""
+    if _use_gpu():
+        import cupy as cp
+        if not isinstance(a, cp.ndarray): return cp.asarray(a, cp.float32)
+        return a.astype(cp.float32) if a.dtype != cp.float32 else a
+    return a
+
+
+def smax_d(D, arr, k):
+    """_smax dispatch: D may be a cupy-resident field level or a numpy array"""
+    import cupy as cp
+    if isinstance(D, cp.ndarray):
+        from . import kigpu
+        return kigpu.smax_g(D, arr, k)
+    return _smax(D, np.ascontiguousarray(arr.astype(f32) if arr.dtype != f32 else arr), float(k))
 
 # ------------------------------------------------------------------ level field
 @njit(cache=True, fastmath=True)
@@ -192,7 +222,11 @@ class Field:
     def __init__(self, L=4, box=None):
         x0, y0, x1, y1 = box or (0, 0, W, H); x0, y0 = int(max(0, x0)), int(max(0, y0)); x1, y1 = int(min(W, x1)), int(min(H, y1))
         self.ok = x1 > x0 and y1 > y0; self.L = L; self.ox, self.oy = x0, y0; self.w, self.h = max(1, x1 - x0), max(1, y1 - y0)
-        self.D = np.full((L, self.h, self.w), -999., f32)
+        if _use_gpu():
+            import cupy as cp
+            self.D = cp.full((L, self.h, self.w), -999., cp.float32)
+        else:
+            self.D = np.full((L, self.h, self.w), -999., f32)
 
     def rib(self, P, HW, k=8., off=None):
         """P (K,2); HW list of L arrays (half width px, may go negative past a tip) ; off = list of L sideways offsets px (scalar/array)"""
@@ -201,11 +235,17 @@ class Field:
         if off is not None:
             N = normals(P); Q = np.stack([P + N * np.broadcast_to(np.asarray(o, float), (len(P),))[:, None] for o in off])
         if not np.isfinite(Q).all(): return self
-        _rib(self.D, self.ox, self.oy, Q, HW, float(k)); return self
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray):
+            from . import kigpu
+            kigpu.rib_g(self.D, Q, HW, float(k), self.ox, self.oy)
+        else:
+            _rib(self.D, self.ox, self.oy, Q, HW, float(k))
+        return self
 
     def sdf(self, arrs, k=8.):
         for l, a in enumerate(arrs):
-            if a is not None: _smax(self.D[l], np.ascontiguousarray(a[self.oy:self.oy + self.h, self.ox:self.ox + self.w].astype(f32)), float(k))
+            if a is not None: smax_d(self.D[l], a[self.oy:self.oy + self.h, self.ox:self.ox + self.w], k)
         return self
 
     def cel(self, cols, cols2=None, grad=None, alpha=None, lw=None, ink=None, seed=0, lscale=.012, aa=1.0, full=True, line_a=1.0):
@@ -218,14 +258,22 @@ class Field:
             for l, c in enumerate(ink):
                 if c is not None: LC[l, :3] = C(c); LC[l, 3] = line_a
         useG = grad is not None; G = np.ascontiguousarray(grad[self.oy:self.oy + self.h, self.ox:self.ox + self.w].astype(f32)) if useG else np.zeros((1, 1), f32)
-        o = np.zeros((self.h, self.w, 4), f32)
-        if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray):
+            from . import kigpu
+            og = kigpu.cel_g(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa)
+            o = cp.asnumpy(og)
+        else:
+            o = np.zeros((self.h, self.w, 4), f32)
+            if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
         if not full: return o
         if (self.h, self.w) == (H, W): return o
         F = np.zeros((H, W, 4), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = o; return F
 
     def mask(self, l=0):
-        m = np.clip(self.D[l] + .5, 0, 1)
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray): m = cp.asnumpy(cp.clip(self.D[l] + .5, 0, 1))
+        else: m = np.clip(self.D[l] + .5, 0, 1)
         if (self.h, self.w) == (H, W): return m
         F = np.zeros((H, W), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
 

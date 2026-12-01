@@ -364,13 +364,13 @@ def march_g(PF, PI, TB, GF, eye, R, f, cx, cy, ox, oy, g, w, h, ts, cnt, lst, z0
     ts0 = cp.empty((nby, nbx), f32)
     bx, by = 16, 16
     m.get_function('cone')(((nbx + bx - 1) // bx, (nby + by - 1) // by), (bx, by),
-                           (PF32, PI64, TB32, GF32, ng, eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
-                            sc(ox), sc(oy), sc(g), w, h, ts, cntg, lstg, z0g, z1g, maxp, ts0))
+                           (PF32, PI64, TB32, GF32, np.int32(ng), eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
+                            sc(ox), sc(oy), sc(g), np.int32(w), np.int32(h), np.int32(ts), cntg, lstg, z0g, z1g, np.int32(maxp), ts0))
     Z = cp.zeros((h, w), f32); W = cp.full((h, w), -1, np.int16); N = cp.zeros((h, w, 3), f32)
     T = cp.zeros((h, w), f32); A = cp.zeros((h, w), f32); C = cp.ones((h, w), f32)
     m.get_function('march')(((w + bx - 1) // bx, (h + by - 1) // by), (bx, by),
-                            (PF32, PI64, TB32, GF32, ng, eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
-                             sc(ox), sc(oy), sc(g), w, h, ts, cntg, lstg, z0g, z1g, maxp, ts0,
+                            (PF32, PI64, TB32, GF32, np.int32(ng), eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
+                             sc(ox), sc(oy), sc(g), np.int32(w), np.int32(h), np.int32(ts), cntg, lstg, z0g, z1g, np.int32(maxp), ts0,
                              Z, W, N, T, A, C))
     cp.cuda.Device(0).synchronize()
     return cp.asnumpy(Z), cp.asnumpy(W), cp.asnumpy(N), cp.asnumpy(T), cp.asnumpy(A), cp.asnumpy(C)
@@ -396,8 +396,8 @@ def cast_g(Z, W, N, PF, PI, TB, GF, eye, R, f, cx, cy, ox, oy, g, lx, ly, lz, ma
     nw, nh = (w + step - 1) // step, (h + step - 1) // step
     bx, by = 16, 16
     _mod().get_function('castk')(((nw + bx - 1) // bx, (nh + by - 1) // by), (bx, by),
-                                 (Zg, Wg, Ng, PF32, PI64, TB32, GF32, ng, eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
-                                  sc(ox), sc(oy), sc(g), sc(lx), sc(ly), sc(lz), sc(maxd), sk, step, w, h, nprims, S))
+                                 (Zg, Wg, Ng, PF32, PI64, TB32, GF32, np.int32(ng), eye[0], eye[1], eye[2], R32, sc(f), sc(cx), sc(cy),
+                                  sc(ox), sc(oy), sc(g), sc(lx), sc(ly), sc(lz), sc(maxd), sk, np.int32(step), np.int32(w), np.int32(h), np.int32(nprims), S))
     cp.cuda.Device(0).synchronize()
     return cp.asnumpy(S)
 

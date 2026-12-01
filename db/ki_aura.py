@@ -1,5 +1,6 @@
 """ki aura: flame that hugs any figure mask, streams along one flow, tears off in tongues.  See db/ki.py for usage."""
 from .ki_core import *
+from .ki_core import xp_arr
 
 
 class Hug:
@@ -123,7 +124,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     # far veil: big translucent blades
     V = Field(2); V.sdf([np.minimum(band * .8 - dist, cut), None], k)
     for Q, L, b, sd, tear in _parcels(hug, int(n * .55), t * .8, seed + 9, hm * 1.40, .115 * width, (1.1, 1.9), -.4, lat=lat * 1.30, wob=wob, lead=ld): V.rib(Q, twidths(len(Q), L, b, LV[:2], .22, 1.5 * sharp) if tear == 0 else lwidths(len(Q), L, b * .8, LV[:2], .35), k)
-    if ground: V.D = np.minimum(V.D, (cut + U * .015 + U * .03 * nz)[None])
+    if ground: V.D = np.minimum(V.D, xp_arr((cut + U * .015 + U * .03 * nz)[None]))
     back = V.cel((P_['c'][0], P_['c'][1]), (C2[0], C2[0]), g, (veil * .75, veil), seed=seed)
     # main flame: a thin hugging mass, long blades, and an edge made of small sharp tips; the palest tone lives only inside the blades
     M = Field(4); M.sdf([np.minimum(band - dist, cut), np.minimum(band * .62 - dist, cut - U * .006), np.minimum(band * .16 - dist, cut - U * .012), None], k)
@@ -135,8 +136,8 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
         nf = int(np.clip(hug.tot / (U * .022) * fringe, 24, 200))
         for Q, L, b, sd, tear in _parcels(hug, nf, t * 1.2, seed + 61, U * (.10 + .10 * p), .125, (2.0, 3.4), -.40, lat=lat * 1.1, wob=wob * .6, K=9, inset=-U * .004, lead=ld): M.rib(Q, twidths(9, L, b, LV, .16, 1.6 * sharp) if tear < .12 else lwidths(9, L, b * .7, LV, .34), k * .5)
     if bottom and ground: _skirt(M, hug, t, seed + 3, hm * .50 * bottom, .14 * width, k)
-    if ground: M.D = np.minimum(M.D, (cut + U * .022 + U * .032 * nz - .10 * U * np.clip(np.abs((grid()[0] - hug.c[0]) * hug.ax[0] + (grid()[1] - hug.c[1]) * hug.ax[1]) / hug.half - .9, 0, 1) ** 2)[None])
-    if np.ndim(er): M.D = M.D - (er * np.clip(dist / (U * .004), 0, 1))[None] * np.array([.8, .9, 1.1, 1.3], f32)[:, None, None]
+    if ground: M.D = np.minimum(M.D, xp_arr((cut + U * .022 + U * .032 * nz - .10 * U * np.clip(np.abs((grid()[0] - hug.c[0]) * hug.ax[0] + (grid()[1] - hug.c[1]) * hug.ax[1]) / hug.half - .9, 0, 1) ** 2)[None]))
+    if np.ndim(er): M.D = M.D - xp_arr((er * np.clip(dist / (U * .004), 0, 1))[None] * np.array([.8, .9, 1.1, 1.3], f32)[:, None, None])
     lw = (max(1.1, U * .0028), 0, max(.8, U * .0017), 0) if ink else None
     main = M.cel(P_['c'], C2, g, (1., 1., fill, fill), lw, (P_['ink'], None, P_['c'][0], None), seed + int(t * 12), .014)
     I = Field(3)                                             # furnace behind the body: rising blades inside the mass
@@ -285,7 +286,7 @@ def pillar3(cam, f, P0=(0, 0, 0), R0=1.5, height=11., kind='gold', seed=1, power
     for i in range(int(70 * dens)):                           # slivers
         x = t * (1.2 + 1.2 * h1(seed, i, 51)) + h1(seed, i, 52); c = math.floor(x); tau = x - c; sd = int(seed * 59 + i * 5 + c) & 0xffffff; th = TAU * h1(sd, 1); ln = height * (.05 + .14 * h1(sd, 2)); z = np.maximum(.0, height * 1.1 * tau - ln * .3) + ln * lin(10); X = pts(th, z); X[:, :2] = P0[:2] + (X[:, :2] - P0[:2]) * (.55 + .5 * h1(sd, 3)); ribbon3(SF if cam.cam(X[4])[2] < zc else SB, X, R0 * (.012 + .03 * h1(sd, 4) ** 2), lwidths(10, 1., 1., LV[:1], .3), 1.)
     # solid mass behind the figure
-    zz = np.linspace(0, height * 1.15, 30); ctr, zd = cam.project(P0 + np.stack([0 * zz, 0 * zz, zz], -1)); hw = rad(zz) * cam.f / zd * (1 + .20 * noise(zz / R0 * .9 - t * speed / R0, 3., t, seed)) * np.minimum(1., pinch / flare + .25 + zz / R0 * .6); ok = zd > .3; ctr = ctr + np.stack([.14 * hw * noise(zz / R0 * .6 - t * speed * .8 / R0, 9., t, seed), 0 * hw], -1); M = Field(4); M.rib(ctr[ok], [hw[ok] * q * (1 + .12 * noise(zz[ok] / R0 * 1.6 - t * speed * 1.3 / R0, 5. + j, t, seed)) for j, q in enumerate((.74, .62, .44, .22))], 10.); M.D = np.minimum(M.D, (ctr[0, 1] + hw[0] * .10 - grid()[1])[None]); inner = Field(1); inner2 = Field(1)
+    zz = np.linspace(0, height * 1.15, 30); ctr, zd = cam.project(P0 + np.stack([0 * zz, 0 * zz, zz], -1)); hw = rad(zz) * cam.f / zd * (1 + .20 * noise(zz / R0 * .9 - t * speed / R0, 3., t, seed)) * np.minimum(1., pinch / flare + .25 + zz / R0 * .6); ok = zd > .3; ctr = ctr + np.stack([.14 * hw * noise(zz / R0 * .6 - t * speed * .8 / R0, 9., t, seed), 0 * hw], -1); M = Field(4); M.rib(ctr[ok], [hw[ok] * q * (1 + .12 * noise(zz[ok] / R0 * 1.6 - t * speed * 1.3 / R0, 5. + j, t, seed)) for j, q in enumerate((.74, .62, .44, .22))], 10.); M.D = np.minimum(M.D, xp_arr((ctr[0, 1] + hw[0] * .10 - grid()[1])[None])); inner = Field(1); inner2 = Field(1)
     for i in range(int(40 * dens)):
         x = t * (1.0 + .9 * h1(seed, i, 61)) + h1(seed, i, 62); c = math.floor(x); tau = x - c; ln = .10 + .22 * h1(seed, i, c, 63); q0 = tau * 1.2 - ln; qq = np.clip(q0 + ln * lin(12), 0, 1); o = (h1(seed, i, c, 64) * 2 - 1) * .62; Q = np.stack([np.interp(qq, zz / zz[-1], ctr[:, 0]) + o * np.interp(qq, zz / zz[-1], hw) * (.75 + .12 * np.sin(qq * 14 + i)), np.interp(qq, zz / zz[-1], ctr[:, 1])], -1); w_ = np.interp(qq, zz / zz[-1], hw) * (.015 + .07 * h1(seed, i, 65) ** 2) * np.sin(math.pi * lin(12)) ** .8; (inner if i % 2 else inner2).rib(Q, [w_ - .1], 2.); g = np.clip((ctr[0, 1] - grid()[1]) / max(1., ctr[0, 1] - ctr[-1, 1]), 0, 1) ** .9
     lw = lambda k: (k, 0, k * .55, 0); ink = (P_['ink'], None, P_['c'][0], None); bk = B.cel((P_['ink'], C2[0], C2[1], C2[2]), None, None, None, lw(1.8), (P_['deep'], None, P_['ink'], None), seed); ms = M.cel(P_['c'], C2, g, None, lw(2.0), ink, seed + 1); s1 = SB.cel((P_['c'][0],)); s1 *= M.mask(0)[..., None]; i1 = inner.cel((P_['c'][1],)); i1 *= M.mask(1)[..., None]; i2 = inner2.cel((P_['c'][3],)); i2 *= M.mask(0)[..., None]; inn = stack(bk, ms, i1, i2, s1)

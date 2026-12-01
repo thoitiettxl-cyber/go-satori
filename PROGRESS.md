@@ -87,8 +87,18 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - **End-to-end figure draw bit-identical** (punch_hit + guard, 9k-114k alpha px, max diff 0.000): downstream contour/median/threshold quantization hấp thụ hết nhiễu fp32-vs-fp64. Figure draw warm: CPU 6.4-6.8s → GPU 3.4-3.8s (~1.8x) — march gần như biến mất, còn lại ink/paint/contour CPU.
 - **End-to-end shot g7 f42 full chain: 99.93% px identical, 0.03% px lệch >1 level (max 66 tại edge-pixel contour flip), SSIM 0.999994** — đạt tolerance theo tiêu chí SSIM ≥ 0.999. Max-diff vượt 1/255 ở 1864/6.2M px: nguyên nhân fp32 marching lật prim thắng ở boundary pixels (float noise, cùng loại với fastmath noise của CPU path), document đây.
 
+### Unit 3 đã xong: ki level-field engine (rib/smax/cel/nimg) trên GPU với field residency
+
+- `db/kigpu.py`: CUDA port của `_rib` (restructure per-pixel gather thay per-segment splat — max là associative nhưng per-segment ROI clamp trong numba hoá ra là SEMANTIC chứ không phải perf: negative-width tips rely on it, phải replicate exact), `_smax`, `_cel` (tone cut + ink pen line), `_nimg` (noise fp64 vì lattice positions cần exact). Field D ở lại trên VRAM suốt đời Field (33MB/field full-frame) — chỉ ribbon inputs nhỏ upload, RGBA layer download cuối cùng.
+- `db/ki_core.py`: Field dispatch GPU/CPU trong rib/sdf/cel/mask; `xp_arr()` helper cho direct-D manipulation; `smax_d` dispatch. ki_aura 4 lines + ki_beam 2 lines patch tối thiểu.
+- **Hai bug root-cause quan trọng, cả hai đã fix + document**:
+  1. cupy kernel args: Python int truyền thẳng không đáng tin (type inference) — phải wrap np.int32/np.float32 tường minh mọi scalar. Triệu chứng: kernel đọc params misaligned, deterministic garbage. Hardened cả kigpu lẫn h3gpu.
+  2. **float64 upcast**: `np.minimum(cp_f32, cp_f64)` type promotion upcast field D sang float64 trong khi kernel đọc float32 — mọi pixel đều garbage. CPU numba không sao vì dtype-parametric. Fix: xp_arr luôn convert float32 + hard assert trong kigpu. Lesson: audit dtype qua mọi manipulation path.
+- Parity: aura() end-to-end trên test mask: cover exact equal, xor 0, rgb diff max 9e-5. g7 f42 full chain: 99.92% identical, SSIM 0.999994 — không degrade so với unit 2.
+- Speed đo được: rib batch 17.6x, cel compute 8.5x (nhưng chỉ 1.3x nếu tính download — transfers dominate, compositing glue residency là việc tiếp theo nếu cần), nimg 3.6x. Frame g7 cold-process 29.1→26.3s.
+
 ### đang dở
-- Commit unit 2. Còn optimization đã biết: march download buffers rồi cast upload lại (roundtrip waste ~15-25ms/figure) — buffer residency chưa làm.
+- Commit unit 3. Còn optimization đã biết: cel output download cost — cần compositing glue (put/stack/bloom) trên GPU mới realize hết gain; march/cast roundtrip tương tự.
 
 ### bước tiếp theo
 - Đo end-to-end production render.py (multi-frame, steady-state) trên g7/c4: numbers thật cho Phase 2.
