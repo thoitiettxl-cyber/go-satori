@@ -38,7 +38,10 @@ def diag(f):
 
 def one(f):
     im = S.frame(f); diag(f)
-    if RAW: return f, np.ascontiguousarray(im, np.float32)          # finishing happens in the parent, on the GPU (one CUDA context, overlapped)
+    if RAW:
+        import cupy as cp
+        if isinstance(im, cp.ndarray): im = cp.asnumpy(im)          # the one host download of a gpu-resident frame: IPC needs host memory
+        return f, np.ascontiguousarray(im, np.float32)              # finishing happens in the parent, on the GPU (one CUDA context, overlapped)
     im = comp.to8(comp.finish(im, f, **getattr(S, 'finish', {})), f); return f, im
 
 

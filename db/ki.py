@@ -36,11 +36,7 @@ from .ki_scene import puffs, cumulus, heap, rock, chunk, moon, sea_uv, sea_waves
 
 # ------------------------------------------------------------------ gpu boundary
 def _pub(o):
-    """download gpu-resident effect outputs once, where numpy-land consumes them: cupy -> numpy, tuples/lists elementwise, everything else passes"""
-    import cupy as cp
-    if isinstance(o, cp.ndarray): return cp.asnumpy(o)
-    if isinstance(o, tuple): return tuple(_pub(x) for x in o)
-    if isinstance(o, list): return [_pub(x) for x in o]
+    """pass effect outputs through unchanged: gpu-resident GA layers are safe in numpy-land (auto-conversion) and keep the frame assembly on the GPU"""
     return o
 
 

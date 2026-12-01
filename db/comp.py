@@ -5,12 +5,12 @@ from .paint import rgb, f32, fbm, lum, smooth, grid
 
 
 def over(base, layer, op=1.0):
-    """premult-over; all-cupy stays on the GPU, a mixed pair downloads the cupy side (ki effect outputs may be gpu-resident)"""
+    """premult-over; cupy inputs stay on the GPU, a mixed pair uploads the numpy side (GA auto-conversion keeps numpy-land safe)"""
     import cupy as cp
-    cb, cl = isinstance(base, cp.ndarray), isinstance(layer, cp.ndarray)
-    if cb != cl:
-        if cb: base = cp.asnumpy(base)
-        else: layer = cp.asnumpy(layer)
+    if isinstance(base, cp.ndarray) or isinstance(layer, cp.ndarray):
+        from . import gpu as _gpu
+        if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
+        if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
     a = layer[..., 3:4] * op
     return base * (1 - a) + layer[..., :3] * op
 

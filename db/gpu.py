@@ -39,6 +39,34 @@ def available():
     return _OK
 
 
+# ------------------------------------------------------------ gpu-resident compositing interop
+try:
+    import cupy as _cp
+    _GAbase = _cp.ndarray
+except Exception:
+    _cp = None
+    _GAbase = object
+
+
+class GA(_GAbase):
+    """cupy float32 layer that never breaks numpy-land: mixed numpy operands in ufuncs upload silently (gpu compute),
+    and cv2 / non-ufunc numpy calls implicit-convert it back to a host array (cpu compute, correct, residency degrades gracefully).
+    Frame assembly can therefore stay on the GPU wherever it is profitable without auditing every shot expression."""
+    def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        conv = [_cp.asarray(x) if isinstance(x, np.ndarray) and not isinstance(x, _cp.ndarray) else x for x in inputs]
+        return super().__array_ufunc__(ufunc, method, *conv, **kwargs)
+
+    def __array__(self, dtype=None, copy=None):
+        a = _cp.asnumpy(self.view(_cp.ndarray))
+        return a.astype(dtype) if dtype is not None else a
+
+
+def ga(x):
+    """numpy/cupy array -> GA view (float32); passes GA through"""
+    if isinstance(x, GA): return x
+    return _cp.asarray(x, _cp.float32).view(GA)
+
+
 # ------------------------------------------------------------ cuda kernels
 _SRC = r"""
 extern "C" {
@@ -306,9 +334,10 @@ def finish_g(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013,
 
 
 def finish(img, f=0, **kw):
-    """drop-in GPU replacement for comp.finish: numpy in, numpy out"""
+    """drop-in GPU replacement for comp.finish: numpy in, numpy out; an already-resident cupy frame goes in zero-copy"""
     import cupy as cp
-    out = finish_g(cp.asarray(np.ascontiguousarray(img, dtype=f32)), f, **kw)
+    if isinstance(img, cp.ndarray): out = finish_g(img, f, **kw)
+    else: out = finish_g(cp.asarray(np.ascontiguousarray(img, dtype=f32)), f, **kw)
     return cp.asnumpy(out).astype(f32)
 
 

@@ -101,6 +101,8 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     height = tongue length / figure height; up = flow direction (opposite of travel when flying); face=(x,y,r) kept clear; power from envelope().
     keep=[(x,y,r), ...] circles (face, fists) round which the flame thins; fringe = amount of small sharp tips on the edge; sharp = tip sharpness"""
     if mask.ndim == 3: mask = mask[..., 3]
+    import cupy as cp
+    if isinstance(mask, cp.ndarray): mask = cp.asnumpy(mask)        # flow/distance features are cpu-side by design: one small host copy of the alpha, the flame itself never leaves the GPU
     if kind == 'silver': return aura_ui(mask, f, power, seed, face=face, up=up, hug=hug)
     if kind == 'goldblue':
         hug = hug or Hug(mask, up); B = aura(mask, f, 'blue', power, seed + 50, height * 1.20, dens * .8, up, step, width * 1.25, veil * .6, fill, ink, 0., face, lat * 1.3, wob, light * .7, sparks, bottom, hug, ground, keep, fringe, sharp); A = aura(mask, f, 'gold', power, seed, height * .92, dens, up, step, width * .80, 0., fill, ink, 0., face, lat * .9, wob, light, sparks, bottom, hug, ground, keep, fringe, sharp)
@@ -231,7 +233,10 @@ def lit(layer, kind='gold', power=1., f=0, seed=1, face=None, w=None, core=.5, t
     """figure layer with the aura's light on its edges: a hard angular band that breaks over the planes, a thin white inner band, a warm grade.
     dirs=(dx,dy) light mostly from that side (unit vector pointing to the light); face=(x,y,r) gets a thin rim only"""
     if power <= .02: return layer
-    P_ = pal(kind if kind != 'goldblue' else 'gold'); a = layer[..., 3]; q = 2; m = cv2.resize(a, (W // q, H // q), interpolation=cv2.INTER_AREA); b = (m > .5).astype(np.uint8)
+    P_ = pal(kind if kind != 'goldblue' else 'gold'); a = layer[..., 3]
+    import cupy as cp
+    if isinstance(a, cp.ndarray): a = cp.asnumpy(a)                 # cv2 feature prep is cpu-side; the rgb chain below still reads the resident layer
+    q = 2; m = cv2.resize(a, (W // q, H // q), interpolation=cv2.INTER_AREA); b = (m > .5).astype(np.uint8)
     if b.sum() < 30: return layer
     pad = cv2.copyMakeBorder(b, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=0); di = cv2.distanceTransform(pad, cv2.DIST_L2, 5)[2:-2, 2:-2] * q; g = cv2.GaussianBlur(di, (0, 0), 2.5); gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3); n = np.sqrt(gx * gx + gy * gy) + 1e-6; nx, ny = -gx / n, -gy / n
     ys = np.nonzero(b.any(1))[0]; U = (ys[-1] - ys[0] + 1) * q; w = w or max(2.5, U * .012); nz = nimg(H // q, W // q, U * .10 / q, 0., seed + 3, 2, 2); nz = np.round(nz * 2.5) / 2.5 * .7 + nz * .3
@@ -257,7 +262,7 @@ def lit(layer, kind='gold', power=1., f=0, seed=1, face=None, w=None, core=.5, t
         if inner: c = c * (1 - R2g * .9) + cp.asarray(C(P_['lit2']), cp.float32) * R2g * .9
         if line:
             eg = (cp.asarray(e, cp.float32) * 1.0)[..., None] * a_g; c = c * (1 - eg * .92) + cp.asarray(C(P_['ink']), cp.float32) * eg * .92
-        o = la.copy(); o[..., :3] = c; return cp.asnumpy(o)
+        o = la.copy(); o[..., :3] = c; return o.view(_gpu.GA)
     up = lambda z: cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR); R1, R2 = up(R1)[..., None] * a[..., None], np.clip(up(R2), 0, 1)[..., None] * a[..., None]; o = layer.copy(); c = o[..., :3]
     if face is not None: R1 = R1 * (.45 + .55 * keep); R2 = R2 * keep
     if tint: lt = C(P_['lit']); c = c * (1 + (lt * 1.12 - 1) * tint * (.30 + .70 * keep))                                                            # multiplied grade: shadows stay shadows

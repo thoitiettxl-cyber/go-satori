@@ -266,12 +266,12 @@ class Field:
         useG = grad is not None; G = np.ascontiguousarray(grad[self.oy:self.oy + self.h, self.ox:self.ox + self.w].astype(f32)) if useG else np.zeros((1, 1), f32)
         import cupy as cp
         if isinstance(self.D, cp.ndarray):
-            from . import kigpu
+            from . import kigpu, gpu as _gpu
             o = kigpu.cel_g(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa)
             if full and (self.h, self.w) != (H, W):
                 F = cp.zeros((H, W, 4), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = o
-                return F
-            return o
+                return F.view(_gpu.GA)
+            return o.view(_gpu.GA)
         else:
             o = np.zeros((self.h, self.w, 4), f32)
             if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
@@ -281,11 +281,13 @@ class Field:
 
     def mask(self, l=0):
         import cupy as cp
-        if isinstance(self.D, cp.ndarray): m = cp.clip(self.D[l] + .5, 0, 1)
+        if isinstance(self.D, cp.ndarray):
+            from . import gpu as _gpu
+            m = cp.clip(self.D[l] + .5, 0, 1).view(_gpu.GA)
         else: m = np.clip(self.D[l] + .5, 0, 1)
         if (self.h, self.w) == (H, W): return m
         if isinstance(self.D, cp.ndarray):
-            F = cp.zeros((H, W), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
+            F = cp.zeros((H, W), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F.view(_gpu.GA)
         F = np.zeros((H, W), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
 
 
@@ -358,23 +360,24 @@ def bloom(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
 
 
 def put(base, layer, op=1.):
-    """premult-over composite; cupy inputs flow straight through (gpu-resident effect chains); a mixed pair downloads the cupy side, so shot-level numpy compositing never breaks"""
+    """premult-over composite; cupy inputs flow straight through and a mixed pair uploads the numpy side (GA auto-conversion keeps numpy-land safe), so frame assembly goes gpu-resident on first contact"""
     if layer is None: return base
     import cupy as cp
-    cb, cl = isinstance(base, cp.ndarray), isinstance(layer, cp.ndarray)
-    if cb != cl:
-        if cb: base = cp.asnumpy(base)
-        else: layer = cp.asnumpy(layer)
+    if isinstance(base, cp.ndarray) or isinstance(layer, cp.ndarray):
+        from . import gpu as _gpu
+        if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
+        if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
     return base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op
 
 
 def stack(*ls):
-    """premult layers, first = bottom; all-cupy stays gpu-resident, mixed input downloads to numpy (see put)"""
+    """premult layers, first = bottom; mixed input uploads the numpy side (see put)"""
     ls = [l for l in ls if l is not None]
     if not ls: return None
     import cupy as cp
-    ncp = sum(isinstance(l, cp.ndarray) for l in ls)
-    if 0 < ncp < len(ls): ls = [cp.asnumpy(l) if isinstance(l, cp.ndarray) else l for l in ls]
+    if any(isinstance(l, cp.ndarray) for l in ls):
+        from . import gpu as _gpu
+        ls = [l if isinstance(l, cp.ndarray) else _gpu.ga(l) for l in ls]
     o = ls[0]
     for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
     return o
