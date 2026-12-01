@@ -238,13 +238,33 @@ def lit(layer, kind='gold', power=1., f=0, seed=1, face=None, w=None, core=.5, t
     fac = np.ones_like(nx) * .75 if dirs is None else np.clip(nx * dirs[0] + ny * dirs[1] + .15, 0, 1); fac = np.clip(fac + .30 * ny * (dirs is None), .25, 1.2)
     if face is not None: x, y = grid(H // q, W // q); fac = fac * (1 - .62 * np.clip(1.15 - np.sqrt((x * q - face[0]) ** 2 + (y * q - face[1]) ** 2) / face[2], 0, 1))
     wr = w * min(power, 1.5) ** .5 * fac * np.clip(.85 + .75 * nz, .25, 1.8); R1 = np.clip((wr - di) / q + .5, 0, 1); R2 = np.clip((wr * .42 - di) / q + .5, 0, 1) * core * 2
-    up = lambda z: cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR); R1, R2 = up(R1)[..., None] * a[..., None], np.clip(up(R2), 0, 1)[..., None] * a[..., None]; o = layer.copy(); c = o[..., :3]; keep = 1.
-    if face is not None: x, y = grid(); keep = np.clip((np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2) / face[2] - .80) * 3.5, 0, 1)[..., None]; R1 = R1 * (.45 + .55 * keep); R2 = R2 * keep        # a face keeps its drawing: its planes, eyes and lines are never washed
+    keep = 1.
+    if face is not None: x, y = grid(); keep = np.clip((np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2) / face[2] - .80) * 3.5, 0, 1)[..., None]        # a face keeps its drawing: its planes, eyes and lines are never washed
+    e = None
+    if line:
+        e = 1 - cv2.erode(a, np.ones((3, 3), np.uint8), iterations=max(1, int(round(line)))); e = np.clip(cv2.GaussianBlur(e, (0, 0), .7) * 1.15, 0, 1)
+    from . import gpu as _gpu
+    if _gpu.available():
+        import cupy as cp
+        la = cp.asarray(layer, cp.float32); a_g = la[..., 3:4]
+        R1g = _gpu.resize_linear(cp.asarray(R1.astype(f32)), W, H)[..., None] * a_g; R2g = cp.clip(_gpu.resize_linear(cp.asarray(R2.astype(f32)), W, H), 0, 1)[..., None] * a_g
+        if face is not None:
+            kg = cp.asarray(keep, cp.float32); R1g = R1g * (.45 + .55 * kg); R2g = R2g * kg
+        c = la[..., :3].copy()
+        if tint: lt = cp.asarray(C(P_['lit']), cp.float32); kg = cp.asarray(keep, cp.float32) if face is not None else 1.; c = c * (1 + (lt * 1.12 - 1) * tint * (.30 + .70 * kg))
+        lit1 = cp.asarray(C(P_['lit']), cp.float32); mp = min(1., power + .2)
+        c = c * (1 - R1g * .86 * mp) + lit1 * R1g * .86 * mp
+        if inner: c = c * (1 - R2g * .9) + cp.asarray(C(P_['lit2']), cp.float32) * R2g * .9
+        if line:
+            eg = (cp.asarray(e, cp.float32) * 1.0)[..., None] * a_g; c = c * (1 - eg * .92) + cp.asarray(C(P_['ink']), cp.float32) * eg * .92
+        o = la.copy(); o[..., :3] = c; return cp.asnumpy(o)
+    up = lambda z: cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR); R1, R2 = up(R1)[..., None] * a[..., None], np.clip(up(R2), 0, 1)[..., None] * a[..., None]; o = layer.copy(); c = o[..., :3]
+    if face is not None: R1 = R1 * (.45 + .55 * keep); R2 = R2 * keep
     if tint: lt = C(P_['lit']); c = c * (1 + (lt * 1.12 - 1) * tint * (.30 + .70 * keep))                                                            # multiplied grade: shadows stay shadows
     c = c * (1 - R1 * .86 * min(1., power + .2)) + C(P_['lit']) * R1 * .86 * min(1., power + .2)
     if inner: c = c * (1 - R2 * .9) + C(P_['lit2']) * R2 * .9
     if line:
-        e = 1 - cv2.erode(a, np.ones((3, 3), np.uint8), iterations=max(1, int(round(line)))); e = np.clip(cv2.GaussianBlur(e, (0, 0), .7) * 1.15, 0, 1)[..., None] * a[..., None]; c = c * (1 - e * .92) + C(P_['ink']) * e * .92
+        e = (e[..., None] * a[..., None]); c = c * (1 - e * .92) + C(P_['ink']) * e * .92
     o[..., :3] = c; return o
 
 

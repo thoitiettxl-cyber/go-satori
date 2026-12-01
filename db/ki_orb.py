@@ -54,7 +54,16 @@ def charge(x, y, r, f, kind='blue', seed=1, amount=1., reach=8., water=True, dus
 def light_on(layer, x, y, r, kind='blue', reach=5., amt=1., steps=(.75, .42, .16), seed=1):
     """hard-stepped light of a sphere at (x, y) on a premult layer: three planes of tone that fall off, plus a rim on the sides facing it"""
     P_ = pal(kind); a = layer[..., 3]; q = 2; gx, gy = grid(H // q, W // q); dx, dy = x - gx * q, y - gy * q; d = np.sqrt(dx * dx + dy * dy) + 1e-3; m = cv2.GaussianBlur(cv2.resize(a, (W // q, H // q), interpolation=cv2.INTER_AREA), (0, 0), max(2., r * .10)); nx, ny = -cv2.Sobel(m, cv2.CV_32F, 1, 0, ksize=3), -cv2.Sobel(m, cv2.CV_32F, 0, 1, ksize=3); L = cv2.GaussianBlur(cv2.resize(layer[..., :3].mean(-1), (W // q, H // q), interpolation=cv2.INTER_AREA), (0, 0), 2.); n = nimg(H // q, W // q, r * .5 / q, 0, seed, 2, 2)
-    fall = np.clip(1 - (d / (r * reach)) * (1 + .18 * n), 0, 1) ** 1.2 * (.75 + .5 * L); face = np.clip((nx * dx + ny * dy) / d * 2.6, 0, 1) * np.clip(1 - d / (r * reach * 1.3), 0, 1); o = layer.copy(); c = o[..., :3]
+    fall = np.clip(1 - (d / (r * reach)) * (1 + .18 * n), 0, 1) ** 1.2 * (.75 + .5 * L); face = np.clip((nx * dx + ny * dy) / d * 2.6, 0, 1) * np.clip(1 - d / (r * reach * 1.3), 0, 1)
+    from . import gpu as _gpu
+    if _gpu.available():
+        import cupy as cp
+        la = cp.asarray(layer, cp.float32); a_g = la[..., 3:4]; c = la[..., :3].copy(); fallg = cp.asarray(fall.astype(f32)); faceg = cp.asarray(face.astype(f32))
+        for k, (th, col, al) in enumerate(zip(sorted(steps), (P_['c'][0], P_['c'][1], P_['c'][2]), (.22, .30, .42))):
+            z = cp.clip((fallg - th) * 30 + .5, 0, 1); z = _gpu.resize_linear(cp.ascontiguousarray(z), W, H)[..., None] * a_g; c = c + (1 - c / cp.maximum(a_g, 1e-3)) * z * cp.asarray(C(col), cp.float32) * al * amt
+        rm = cp.clip((faceg - .22) * 14 + .5, 0, 1); rm = _gpu.resize_linear(cp.ascontiguousarray(rm), W, H)[..., None] * a_g; c = c * (1 - rm * .85 * min(1, amt)) + cp.asarray(C(P_['lit2']), cp.float32) * rm * .85 * min(1, amt)
+        o = la.copy(); o[..., :3] = c; return cp.asnumpy(o)
+    o = layer.copy(); c = o[..., :3]
     for k, (th, col, al) in enumerate(zip(sorted(steps), (P_['c'][0], P_['c'][1], P_['c'][2]), (.22, .30, .42))):
         z = np.clip((fall - th) * 30 + .5, 0, 1); z = cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR)[..., None] * a[..., None]; c = c + (1 - c / np.maximum(a[..., None], 1e-3)) * z * C(col) * al * amt
     rm = np.clip((face - .22) * 14 + .5, 0, 1); rm = cv2.resize(rm.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR)[..., None] * a[..., None]; c = c * (1 - rm * .85 * min(1, amt)) + C(P_['lit2']) * rm * .85 * min(1, amt); o[..., :3] = c; return o
