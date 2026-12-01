@@ -210,6 +210,23 @@ def warp_affine(img, Minv):
 def lumg(img):
     return img[..., 0] * .299 + img[..., 1] * .587 + img[..., 2] * .114
 
+def bloom_g(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
+    """ki_core.bloom on the GPU, exact same math: 1/8 area downscale, thresholded multi-scale gaussian pile, linear upscale.
+    layer cupy (h,w,4) premult; returns cupy (h,w,3) additive light.  non-multiple-of-8 sizes fall back to CPU roundtrip."""
+    import cupy as cp
+    h, w = layer.shape[:2]
+    if w % 8 or h % 8:
+        from .ki_core import bloom as bloom_cpu
+        return cp.asarray(bloom_cpu(cp.asnumpy(layer), thr, r, wts, col, amt), cp.float32)
+    q = resize_area_down(layer[..., :3].copy(), 8) if layer.shape[2] == 4 else resize_area_down(layer.copy(), 8)
+    m = cp.clip((q.max(-1) - thr) / (1 - thr), 0, 1)[..., None] * q
+    o = gaussian_blur(m, r[0] / 8.) * wts[0]
+    for s, wt in zip(r[1:], wts[1:]): o = o + gaussian_blur(m, s / 8.) * wt
+    if col is not None:
+        from .ki_core import C
+        o = o * cp.asarray(C(col), cp.float32)
+    return resize_linear(cp.ascontiguousarray(o, cp.float32), w, h) * amt
+
 
 # ------------------------------------------------------------ finishing
 class _Plates:

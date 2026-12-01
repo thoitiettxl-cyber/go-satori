@@ -1,6 +1,6 @@
 """ki aura: flame that hugs any figure mask, streams along one flow, tears off in tongues.  See db/ki.py for usage."""
 from .ki_core import *
-from .ki_core import xp_arr
+from .ki_core import xp_arr, pub
 
 
 class Hug:
@@ -109,7 +109,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
         for Q, L, b, sd, tear in _parcels(hug, 26, t * .9, seed + 70, U * height * .75 * min(1.2, power), .085, (1.3, 2.1), -.2, wob=wob, inset=-U * .02, K=16): F.rib(Q, lwidths(len(Q), L, b, LV, .40, .7, 1.2), U * .008)
         o = F.cel(PAL['blue']['c'], _AUR2['blue'], None, None, (max(1., U * .003), 0, 0, 0), (PAL['blue']['ink'], None, None, None), seed); A.back = stack(B.back, A.back, o); A.light = A.light + B.light * (1 - .8 * A.back[..., 3:4]); A.kind = kind
         if front: A.front = _front(hug, mask, t, seed + 21, U * height * .62, PAL['blue'], _AUR2['blue'], 40, U * .02, front, face, wob)
-        return A
+        A.back, A.front, A.light = pub(A.back), pub(A.front), pub(A.light); return A
     ld = .55 if ground else .12; lat = lat if ground else lat * .45                                    # flying: short and close at the leading end, streaming long behind
     p = power; hug = hug or Hug(mask, up); none = Aura(back=None, front=None, light=None, hug=hug, mask=mask, kind=kind, power=p, f=f, seed=seed, face=face)
     if p <= .02 or not hug.any: return none
@@ -158,7 +158,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     li = None
     if light:
         li = bloom(main, .5, (6, 26, 90), (.22, .22, .26), P_['glow'], .62 * light * min(1.4, p)); li = li * (1 - .55 * main[..., 3:4])
-    none.back, none.front, none.light = back, fr, li; return none
+    none.back, none.front, none.light = pub(back), pub(fr), pub(li); return none
 
 
 def _skirt(F, hug, t, seed, h, wf, k):
@@ -185,7 +185,7 @@ def _front(hug, mask, t, seed, h, P_, C2, n, k, amt, face, wob):
     for Q, L, b, sd, tear in _parcels(hug, max(8, int(n * .42 * amt * 2)), t, seed, h, .115, (1.6, 2.8), -.9, hbias=lambda p, a, du: 1.1 if a < .55 else (.55 if a < .8 else .0), wob=wob, inset=inset, K=16):
         if L > h * .16: F.rib(Q, lwidths(len(Q), L, b, LV, .38, .7, 1.15), k * .4)
     o = F.cel(P_['c'], C2, None, (.82, .9, .95, 1.), (max(1., hug.U * .0022), 0, 0, 0), (P_['ink'], None, None, None), seed)
-    if face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); o *= np.clip((d - face[2]) / 6, 0, 1)[..., None]
+    if face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); o *= xp_arr(np.clip((d - face[2]) / 6, 0, 1))[..., None]
     return o
 
 
@@ -220,8 +220,8 @@ def aura_ui(mask, f, power=1., seed=1, face=None, up=(0., -1.), hug=None, thread
         x = t * (.30 + .3 * h1(seed, i, 31)) + h1(seed, i, 32); c = math.floor(x); tau = x - c; sd = int(seed * 53 + i * 11 + c * 3) & 0xffffff; p = hug.c + hug.ax * hug.half * (h1(sd, 1) * 2 - 1) * 2.0 + hug.up * (hug.bot + hug.U * (h1(sd, 2) * 1.0 + .35 * tau)) + hug.ax * U * .02 * math.sin(tau * 5 + i); r = U * .0045 * (.4 + h1(sd, 4)) * math.sin(math.pi * tau); M.rib(np.array([p - hug.up * r * 1.8, p, p + hug.up * r * 1.8]), [np.array([.1, r * .8, .1]), np.array([-.4, r * .5, -.4])], 1.)
     back = stack(back, M.cel(('#8fb4ff', '#ffffff')))
     fr = thr(9, seed + 8, True)
-    if fr is not None and face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); fr = fr * np.clip((d - face[2]) / 14, 0, 1)[..., None]
-    li = bloom(back, .55, (4, 16, 60), (.3, .22, .2), '#b8d0ff', .55 * power); A.back, A.front, A.light = back, fr, li
+    if fr is not None and face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); fr = fr * xp_arr(np.clip((d - face[2]) / 14, 0, 1))[..., None]
+    li = bloom(back, .55, (4, 16, 60), (.3, .22, .2), '#b8d0ff', .55 * power); A.back, A.front, A.light = pub(back), pub(fr), pub(li)
     amp = np.exp(-dist / (U * .16)) * U * .011 * power; hx = nimg(H, W, U * .05, t * 1.1, seed + 4, 2, 4, 1., 1.8, oy=sc * 2.2)
     A.haze = lambda img: displace(img, amp * hx, amp * .55 * np.roll(hx, 97, 1)); return A
 

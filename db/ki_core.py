@@ -129,6 +129,12 @@ def xp_arr(a):
     return a
 
 
+def pub(x):
+    """effect-output boundary: download a cupy layer to numpy for numpy-land consumers; None and numpy pass through"""
+    import cupy as cp
+    return cp.asnumpy(x) if isinstance(x, cp.ndarray) else x
+
+
 def smax_d(D, arr, k):
     """_smax dispatch: D may be a cupy-resident field level or a numpy array"""
     import cupy as cp
@@ -261,8 +267,11 @@ class Field:
         import cupy as cp
         if isinstance(self.D, cp.ndarray):
             from . import kigpu
-            og = kigpu.cel_g(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa)
-            o = cp.asnumpy(og)
+            o = kigpu.cel_g(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa)
+            if full and (self.h, self.w) != (H, W):
+                F = cp.zeros((H, W, 4), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = o
+                return F
+            return o
         else:
             o = np.zeros((self.h, self.w, 4), f32)
             if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
@@ -272,9 +281,11 @@ class Field:
 
     def mask(self, l=0):
         import cupy as cp
-        if isinstance(self.D, cp.ndarray): m = cp.asnumpy(cp.clip(self.D[l] + .5, 0, 1))
+        if isinstance(self.D, cp.ndarray): m = cp.clip(self.D[l] + .5, 0, 1)
         else: m = np.clip(self.D[l] + .5, 0, 1)
         if (self.h, self.w) == (H, W): return m
+        if isinstance(self.D, cp.ndarray):
+            F = cp.zeros((H, W), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
         F = np.zeros((H, W), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
 
 
@@ -336,6 +347,10 @@ def lick(F, P, b, L=None, k=8., lv=LV, seed=0, kids=2, belly=.22, need=1.25, roo
 # ------------------------------------------------------------------ light
 def bloom(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
     """additive light of the bright part of a premult layer (1/8 size)"""
+    import cupy as cp
+    if isinstance(layer, cp.ndarray):
+        from . import gpu
+        return gpu.bloom_g(layer, thr, r, wts, col, amt)
     h, w = layer.shape[:2]; q = cv2.resize(layer[..., :3], (w // 8, h // 8), interpolation=cv2.INTER_AREA); m = np.clip((q.max(-1) - thr) / (1 - thr), 0, 1)[..., None] * q
     o = sum(wt * cv2.GaussianBlur(m, (0, 0), s / 8.) for s, wt in zip(r, wts))
     if col is not None: o = o * C(col)
@@ -343,16 +358,25 @@ def bloom(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
 
 
 def put(base, layer, op=1.):
+    """premult-over composite; cupy inputs flow straight through (gpu-resident effect chains); a mixed pair downloads the cupy side, so shot-level numpy compositing never breaks"""
     if layer is None: return base
+    import cupy as cp
+    cb, cl = isinstance(base, cp.ndarray), isinstance(layer, cp.ndarray)
+    if cb != cl:
+        if cb: base = cp.asnumpy(base)
+        else: layer = cp.asnumpy(layer)
     return base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op
 
 
 def stack(*ls):
-    """premult layers, first = bottom"""
-    o = None
-    for l in ls:
-        if l is None: continue
-        o = l if o is None else o * (1 - l[..., 3:4]) + l
+    """premult layers, first = bottom; all-cupy stays gpu-resident, mixed input downloads to numpy (see put)"""
+    ls = [l for l in ls if l is not None]
+    if not ls: return None
+    import cupy as cp
+    ncp = sum(isinstance(l, cp.ndarray) for l in ls)
+    if 0 < ncp < len(ls): ls = [cp.asnumpy(l) if isinstance(l, cp.ndarray) else l for l in ls]
+    o = ls[0]
+    for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
     return o
 
 
