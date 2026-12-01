@@ -44,6 +44,7 @@ Tags: no tag = checked in code or run on 2026-11-29 (HEAD `26f28f9`). `[S]` = in
 - `cache/` plates, `out/` shot videos + stems, `qa/` stills, `dist/` final: all git-ignored except `.gitkeep`.
 - `.mm/env/`: the Python + ffmpeg env (git-ignored). Tools use `.mm/env/bin/{python,ffmpeg,ffprobe}` when present, else the running Python and `ffmpeg`/`ffprobe` on `PATH` (`tools/film.py:7-8`).
 
+- `vertical/`: self-contained 9:16 Shorts re-composition layer for external pb-format films (pilot `aicirc-s01-coldloop`); it does not use or affect the Dragon Ball film pipeline. Owns the vertical layout/QA contract over the hash-locked legacy pb codepack input. Read `vertical/README.md` before touching it. Remote-only media compute: no rendering/encoding/media QA on the local host, all media runs on Kaggle/Colab.
 ## 4. Mandatory conventions
 
 - Run every tool from the repo root; shots import `db`, `chars`, `shots` absolutely.
