@@ -430,13 +430,20 @@ class Clay:
         x0, y0, x1, y1 = box; w = max(4, int(math.ceil((x1 - x0) * g))); h = max(4, int(math.ceil((y1 - y0) * g)))
         eye = cam.eye.astype(float); R = cam.R.astype(float)
         cnt, lst, z0, z1 = tile_lists(self.PF, np.ascontiguousarray(self.PI[:, 0]), len(self.PF), eye, R, cam.f, cam.cx, cam.cy, float(x0), float(y0), g, w, h, ts, maxp)
-        out = march(self.PF, self.PI, self.T3, self.GF, eye, R, cam.f, cam.cx, cam.cy, float(x0), float(y0), g, w, h, ts, cnt, lst, z0, z1)
+        from . import gpu, h3gpu
+        if gpu.available() and h3gpu.can_march(len(self.GF)):
+            out = h3gpu.march_g(self.PF, self.PI, self.T3, self.GF, eye, R, cam.f, cam.cx, cam.cy, float(x0), float(y0), g, w, h, ts, cnt, lst, z0, z1)
+        else:
+            out = march(self.PF, self.PI, self.T3, self.GF, eye, R, cam.f, cam.cx, cam.cy, float(x0), float(y0), g, w, h, ts, cnt, lst, z0, z1)
         for Q, n, uv, tri, ida, idb in self.sheets: raster(np.ascontiguousarray(cam.cam(Q)), n, uv, tri, ida, idb, cam.f, cam.cx, cam.cy, float(x0), float(y0), g, *out, R)
         return out
 
     def shadow(self, cam, box, g, buf, L, maxd=1.2, step=2):
         Z, W, N = buf[:3]; L = np.asarray(L, float); L = L / np.linalg.norm(L)
         skip = np.array([0 if c else 1 for c in self.cast], np.uint8)
+        from . import gpu, h3gpu
+        if gpu.available() and h3gpu.can_march(len(self.GF)) and len(self.PF) <= 384:
+            return h3gpu.cast_g(Z, W, N, self.PF, self.PI, self.T3, self.GF, cam.eye.astype(float), cam.R.astype(float), cam.f, cam.cx, cam.cy, float(box[0]), float(box[1]), g, L[0], L[1], L[2], maxd, skip, step)
         return cast(Z, W, N, self.PF, self.PI, self.T3, self.GF, cam.eye.astype(float), cam.R.astype(float), cam.f, cam.cx, cam.cy, float(box[0]), float(box[1]), g, L[0], L[1], L[2], maxd, skip, step)
 
     def drop(self, O, d, maxt=.6, labels=None, names=None):

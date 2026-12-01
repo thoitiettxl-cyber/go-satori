@@ -79,9 +79,18 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - Bench in-repo: cpu finish 1004ms vs gpu finish drop-in 54ms (19x); render.py h5 0:8 jobs2: CPU 39s → GPU 33s (h5 frame cost dominantly letters_brush CPU, finish chỉ là 1 phần).
 - IPC cost float32 frame 71ms/roundtrip (vs uint8 14ms) — lý do chọn parent-side chain: GPU chain ~37ms ẩn hoàn toàn sau CPU render của workers.
 
+### Unit 2 đã xong (commit sắp tới): hero3 SDF raymarch + shadow rays trên GPU
+
+- `db/h3gpu.py`: CUDA port exact của `h3_sdf.march` (2-pass: cone 4x4 + per-pixel) và `h3_sdf.cast` (shadow rays). Bug chí mạng đã sửa: Windows CUDA `long`=32bit nhưng PI int64 → phải dùng `long long` (lesson: scalar types truyền vào kernel phải wrap np.float32, integer arrays phải khớp width).
+- Tích hợp `Clay.render`/`Clay.shadow` trong `db/h3_sdf.py`: dispatch GPU khi `gpu.available()` và groups ≤ 64 (march) và prims ≤ 384 (cast), else numba CPU nguyên vẹn.
+- Parity: synthetic `python -m db.h3gpu check`: hits khớp exact, prim agree 100%, Z rel max 1.8e-4, speedup 51-87x (320x240 buffer). Real goku clay 119 prims: hits 7503=7503 exact, prim agree 99.91%.
+- **End-to-end figure draw bit-identical** (punch_hit + guard, 9k-114k alpha px, max diff 0.000): downstream contour/median/threshold quantization hấp thụ hết nhiễu fp32-vs-fp64. Figure draw warm: CPU 6.4-6.8s → GPU 3.4-3.8s (~1.8x) — march gần như biến mất, còn lại ink/paint/contour CPU.
+- **End-to-end shot g7 f42 full chain: 99.93% px identical, 0.03% px lệch >1 level (max 66 tại edge-pixel contour flip), SSIM 0.999994** — đạt tolerance theo tiêu chí SSIM ≥ 0.999. Max-diff vượt 1/255 ở 1864/6.2M px: nguyên nhân fp32 marching lật prim thắng ở boundary pixels (float noise, cùng loại với fastmath noise của CPU path), document đây.
+
 ### đang dở
-- Vừa xong unit 1, chưa commit. Tiếp: benchmark end-to-end c4/g3, rồi port `h3_sdf.march` (16% frame cost của fight shots, 16/41 shots dùng hero3).
+- Commit unit 2. Còn optimization đã biết: march download buffers rồi cast upload lại (roundtrip waste ~15-25ms/figure) — buffer residency chưa làm.
 
 ### bước tiếp theo
-- Commit unit 1 + docs. Port h3_sdf march/cast sang CUDA (kernel self-contained, numba reference để so parity).
-- Sau đó đo end-to-end g7/c4 và quyết định tiếp.
+- Đo end-to-end production render.py (multi-frame, steady-state) trên g7/c4: numbers thật cho Phase 2.
+- Kernel tiếp theo theo impact: `Sea._cast`/`Sea.draw` (73% của c4!), ki_aura/ki_core chains (22% của g7), sky_vol. Mỗi cái là một unit port riêng.
+- VRAM working-set measurement khi render multi-worker (task yêu cầu).
