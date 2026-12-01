@@ -124,8 +124,9 @@ def main():
             if png.endswith('.png') and png != 'contact_sheet.png':
                 tf.add(os.path.join(outdir, png), arcname='probe_frames/' + png)
     scan_src = gates.get('layout_scan_path')
-    if scan_src and os.path.exists(scan_src):
-        shutil.copy(scan_src, os.path.join(WORK, 'qa_vertical_layout_scan.json'))
+    scan_dst = os.path.join(WORK, 'qa_vertical_layout_scan.json')
+    if scan_src and os.path.exists(scan_src) and os.path.abspath(scan_src) != os.path.abspath(scan_dst):
+        shutil.copy(scan_src, scan_dst)
 
     fails = []
     if summary['unexpected_blanks']:

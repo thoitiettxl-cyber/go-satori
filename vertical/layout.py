@@ -58,17 +58,17 @@ LOOP = dict(
 
 # --- document_card vertical geometry --------------------------------------
 DOC = dict(x=96, y=430, w=888, h=1030, seal_dx=92, seal_dy=100,
-           big_dy=0.52, sub_dy=0.68, footnote_inside=True)
+           big_dy=0.46, sub_dy=0.60, big_size=62, sub_size=26, footnote_inside=True)
 
 # --- conv_db vertical geometry (framing 'wide' re-composed for 9:16) ------
 CONV = dict(
-    horizon=1180,
-    linh=dict(x=255, y=1565, sc=5.2),
-    boss=dict(x=815, y=1560, sc=5.4),
-    bip=dict(x=540, y=1690, sc=0.85),
-    laptop=dict(x=535, y=1445, sc=1.5),
-    window=dict(x=600, y=150, w=380, h=320),
-    sign=dict(x=90, y=110),
+    horizon=1050,
+    linh=dict(x=240, y=1470, sc=6.0),
+    boss=dict(x=820, y=1465, sc=6.2),
+    bip=dict(x=540, y=1715, sc=0.95),
+    laptop=dict(x=535, y=990, sc=1.3),
+    window=dict(x=560, y=120, w=420, h=380),
+    sign=dict(x=80, y=100),
     plant_x=95,
 )
 

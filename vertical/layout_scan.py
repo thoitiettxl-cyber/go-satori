@@ -62,9 +62,10 @@ def bip_box(x=None, y=None, sc=None):
 
 
 def wrap_lines(text, size, max_width, max_lines, min_size):
-    """mirror tctq.render._fit_wrapped_text logic via its own implementation."""
-    from tctq.render import _fit_wrapped_text  # legacy arithmetic reuse
-    return _fit_wrapped_text(text, size, max_width, max_lines=max_lines, min_size=min_size)
+    """the same arrangement the vertical renderers draw — scan must measure
+    exactly what the renderer will paint."""
+    from vertical.vtext import vwrap_text
+    return vwrap_text(text, size, max_width, max_lines=max_lines, min_size=min_size)
 
 
 def scan(tl, hook_text=None):
@@ -123,14 +124,14 @@ def scan(tl, hook_text=None):
             D = layout.DOC
             if vis.get('big'):
                 from tctq.render import _fit_text_size
-                bsz = _fit_text_size(vis['big'], 54, D['w'] - 120)
+                bsz = _fit_text_size(vis['big'], D['big_size'], D['w'] - 120)
                 bw = _measure(vis['big'], bsz)
                 rows.append(dict(shot=sh['id'], element='doc_big', text=vis['big'], size=bsz,
                                  width=round(bw, 1)))
                 if bw > D['w'] - 100:
                     fail(sh['id'], 'doc_big_fit', f"big width {bw:.0f} > {D['w'] - 100}")
             if vis.get('subtitle'):
-                ss, slines = wrap_lines(vis['subtitle'], 24, D['w'] - 120, 4, 16)
+                ss, slines = wrap_lines(vis['subtitle'], D['sub_size'], D['w'] - 120, 4, 16)
                 rows.append(dict(shot=sh['id'], element='doc_subtitle', lines=len(slines), size=ss))
                 if len(slines) > 4:
                     fail(sh['id'], 'doc_subtitle_lines', f'{len(slines)} lines > 4')
@@ -139,15 +140,14 @@ def scan(tl, hook_text=None):
             lines = vis.get('lines', [''])
             if lines != [BLACK_CARD]:
                 fail(sh['id'], 'black_card_verbatim', f'{lines!r} != locked')
-            size = layout.CARD['size']
-            while max((_measure(ln, size) for ln in lines), default=0.0) > layout.CARD['max_w'] \
-                    and size > layout.CARD['min_size']:
-                size -= 2
+            from vertical.vtext import fit_card
             for ln in lines:
-                s2, wrapped = wrap_lines(ln, size, layout.CARD['max_w'], 3, layout.CARD['min_size'])
+                s2, wrapped = fit_card(ln, layout.CARD['size'], layout.CARD['max_w'],
+                                       layout.CARD['min_size'])
                 widest = max((_measure(p, s2) for p in wrapped), default=0.0)
                 rows.append(dict(shot=sh['id'], element='black_card', size=s2,
-                                 lines=len(wrapped), width=round(widest, 1)))
+                                 lines=len(wrapped), width=round(widest, 1),
+                                 arrangement=wrapped))
                 if widest > layout.CARD['max_w']:
                     fail(sh['id'], 'black_card_fit', f'width {widest:.0f} > {layout.CARD["max_w"]}')
 

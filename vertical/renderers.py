@@ -31,10 +31,23 @@ from aicirc.render import (_node, _arrow, _poly_arrow, _dashed_arrow, _pipe,
                            _edge_label, _gpu_rack, EQUITY, COMMIT, DEBT, COMPUTE,
                            GOLD, PAPER)
 from tctq.render import _fit_text_size, _fit_wrapped_text
+from vertical.vtext import vwrap_text
 from db.render import _robot
 from pb.shots import shots_prod as SP
 from pb.shots.shots_office import draw_linh, draw_boss
 from pb import scenes, props
+
+
+def _vwall_floor(cv, horizon, wall=None, floor=None):
+    """vertical-correct room shell: the legacy wall_floor hardcodes y=1080 as
+    the floor bottom, which paints nothing below y=1080 in a 1920-tall canvas
+    (the probe's black floor).  Same painting, correct extents."""
+    from pb.scenes import EP
+    cv.shape(np.array([(0, 0), (1080, 0), (1080, horizon), (0, horizon)], float),
+             wall or EP['wall'], lw=0)
+    cv.shape(np.array([(0, horizon), (1080, horizon), (1080, 1920), (0, 1920)], float),
+             floor or EP['floor'], lw=0)
+    cv.pen([(0, horizon), (1080, horizon)], 1.6, EP['floor_dk'])
 
 
 def _vsimple_bg(cv, col):
@@ -56,8 +69,8 @@ def _caption(cv, text, col=None):
     if not text:
         return
     cap = layout.CAPTION
-    size, lines = _fit_wrapped_text(text, cap['size'], cap['max_w'],
-                                    max_lines=cap['max_lines'], min_size=cap['min_size'])
+    size, lines = vwrap_text(text, cap['size'], cap['max_w'],
+                             max_lines=cap['max_lines'], min_size=cap['min_size'])
     for i, line in enumerate(lines[:2]):
         font.draw_text(cv, line, cap['center'], cap['baselines'][i], size,
                        C(col or cap['col']), style='print', align='c')
@@ -198,11 +211,11 @@ def vdocument_card(cv, sh, lf):
             yy += 37
         yy += 10
     if v.get('big'):
-        bsz = _fit_text_size(v['big'], 54, w - 120)
+        bsz = _fit_text_size(v['big'], D['big_size'], w - 120)
         font.draw_text(cv, v['big'], x + w / 2, y + h * D['big_dy'], bsz, C(v.get('accent', (0.8, 0.12, 0.1))),
                        style='bold', align='c')
     if v.get('subtitle'):
-        sz, slines = _fit_wrapped_text(v['subtitle'], 24, w - 120, max_lines=4, min_size=16)
+        sz, slines = _fit_wrapped_text(v['subtitle'], D['sub_size'], w - 120, max_lines=4, min_size=16)
         sy = y + h * D['sub_dy']
         for i, line in enumerate(slines):
             font.draw_text(cv, line, x + w / 2, sy + i * 34, sz,
@@ -221,7 +234,7 @@ def voffice_bg(cv, sh):
         from pb.ink import Canvas
         tmp = Canvas(scale=cv.s)
         C0 = layout.CONV
-        scenes.wall_floor(tmp, horizon=C0['horizon'])
+        _vwall_floor(tmp, C0['horizon'])
         w = C0['window']
         scenes.window(tmp, w['x'], w['y'], w['w'], w['h'], eve=False, frames=3)
         scenes.chart_frame(tmp, 130, 150, 130, 92, up=True)
@@ -266,25 +279,21 @@ def vcard(cv, sh, lf):
     from pb.shots import shots_cards
     vis = sh['params'].get('visual', {})
     lines = vis.get('lines', [''])
-    size = vis.get('size')
-    if size is None:
-        size = layout.CARD['size']
-        while max((font.measure(ln, size) for ln in lines), default=0.0) > layout.CARD['max_w'] \
-                and size > layout.CARD['min_size']:
-            size -= 2
+    size = vis.get('size') or layout.CARD['size']
     cv.shape(np.array([(0, 0), (1080, 0), (1080, 1920), (0, 1920)], float), (0.015, 0.015, 0.02), lw=0)
     prog = shots_cards.write_prog(sh, lf)
     seed = int(hashlib.sha256(sh['id'].encode('utf-8')).hexdigest()[:8], 16) % 999
-    # wrap inside the card width first (break at spaces, never reword), then
-    # center the wrapped block vertically; same write-on mechanics as horizontal.
+    # verbatim arrangement shared with the layout scan (vertical/vtext.py):
+    # single line, else sentence-boundary break, else balanced space wrap.
+    from vertical.vtext import fit_card
     flat = []
     for ln in lines:
-        size2, wrapped = _fit_wrapped_text(ln, size, layout.CARD['max_w'], max_lines=3,
-                                           min_size=layout.CARD['min_size'])
-        flat.append((size2, wrapped))
+        size2, parts = fit_card(ln, size, layout.CARD['max_w'], layout.CARD['min_size'])
+        flat.append((size2, parts))
     nlines = sum(len(w) for _, w in flat)
-    total_h = size * 1.45 * nlines - 0.45 * size
-    y = (1920 - total_h) / 2 + size
+    line_hs = [s2 * 1.45 for s2, w in flat for _ in w]
+    total_h = sum(line_hs) - 0.45 * (line_hs[-1] / 1.45 if line_hs else size)
+    y = (1920 - total_h) / 2 + (line_hs[0] / 1.45 if line_hs else size)
     col = (0.94, 0.93, 0.89)
     n = len(flat)
     for i, (size2, wrapped) in enumerate(flat):
