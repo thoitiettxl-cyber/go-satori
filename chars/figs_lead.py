@@ -51,7 +51,7 @@ def c3_figs(LEDGE):
     def figs(f):
         if 'm' in cache: return cache['m']
         cam = Camera3D((0, -9, 1.15), (0, 0, 1.15), focal=2000., cx=960, cy=LEDGE - 258); LY = []
-        for ch, var, x, pose, hd, e in (('piccolo', 'clean', -1.70, 'stand', -2.05, 'shock'), ('goku', 'clean', -.60, 'guard', -2.25, 'shock'), ('vegeta', 'clean', .70, 'stance_vegeta', -1.95, 'shock'), ('gohan', 'nohat', 1.62, 'stand', -2.2, 'shock')):
+        for ch, var, x, pose, hd, e in (('piccolo', 'clean', -1.70, 'stand', -2.05, 'startled'), ('goku', 'clean', -.60, 'guard', -2.25, 'shock'), ('vegeta', 'clean', .70, 'stance_vegeta', -1.95, 'shock'), ('gohan', 'nohat', 1.62, 'stand', -2.2, 'terror')):   # piccolo/gohan have no 'shock' in their vocabularies: startled/terror are the in-vocabulary alarmed-surprise matches (the KeyError used to fall back to a generic head)
             F = Fig(ch, var).pose(pose).place(x, 0, 0, heading=hd).look((5., -4., 4.6))
             LY.append((F, dict(light=(.7, .35, -.45), pal='moon', rim=[dict(dir=(.9, .35, -.25), col='#e6d6ff', thr=.40, amt=.95)], key=.55, expr=dict(expr=e))))
         out = np.zeros((HH, W, 4), f32)
