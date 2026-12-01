@@ -162,3 +162,34 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - Parity evidence mở rộng: c4 f30+f45 (ring active) raw BIT-IDENTICAL; h5 f30/a1 f40/g3 f60 raw BIT-IDENTICAL; g7 f42 ship-chain SSIM 0.999994 mean 0.003 levels (residual = hero3 fp32 flips amplified ở lit edges — documented class). CPU fallback GO_NOGPU=1 bit-identical exact.
 - Pre-existing issue phát hiện qua smoke (KHÔNG liên quan GPU, không phải scope): chars piccolo/gohan thiếu expression 'shock' — h3_head tự catch và fallback (non-fatal), in ra warning. Owner nên biết nhưng không block.
 - Chưa làm / honest limits: full-film render chưa chạy (giờ render); phase-dependent paths (c4 f>=55 cam2d, end-of-frame warps trong một số shots) được harden nhưng chỉ verify qua middle-frame smoke — rủi ro còn lại nhỏ vì cv2-utilities đều host-convert an toàn; a1/ink-heavy shots speedup khiêm tốn vì cairo CPU wall; noise/noise_img trong sea.draw vẫn cpu-compute-upload; orb residency leak nhỏ (internal mixing collapse).
+
+### Unit D (round 3): sky_vol raycaster trên CUDA (commit này)
+- db/volgpu.py: splat z-buffer bằng atomicMin packed (z fp32 bits << 32 | blob id) — cpu z-test là strict-minimum write nên kết quả min-z order-independent, ties resolve về smaller sorted index giống hệt cpu ordered pass; flattened (blob,row) work + binary search blob lookup. gbuf/atrous/tone/floor per-pixel kernels. fp64 device math; transcendental (exp/pow/log2) khác 1ulp-class giữa CUDA và cpu libm.
+- Validation: splat Z bit-exact toàn frame, NX/NY bit-exact tại mọi pixel cùng ID (269263/269264); 1px mismatch = fp64-tie edge case (cpu so sánh fp64 trước khi round fp32, gpu atomics so fp32 — documented class, 1/269k px). Full render: z bit-exact, rgb 97.2% bit-exact, residual mean 2e-8 max 6.6e-3 (transcendental 1ulp + tie normal diff). Frame-level end-to-end: c2 f30 raw BIT-IDENTICAL cpu-vs-gpu (diffs quantize hết trong paint chain). splat_g confirmed được gọi trong shot path.
+- Speed: kernel splat cpu 0.95s → gpu 0.18s (5.3x, heavy 130k-blob frame); gbuf/atrous/tone gpu 5-25ms (nhanh); nhưng Vol.render end-to-end chỉ 1.1-1.35x vì python glue + noise compute là bottleneck thật (experiment: noise=5.7x cost của kernel, fp32 KHÔNG cứu được — latency-bound không phải fp64-rate). sky_vol = 11-18% sky-heavy frame times nên end-to-end shot impact nhỏ — port này là completeness lever, không phải speed lever lớn.
+- smap2 (shadow map build) giữ cpu numba: chạy 1 lần/world, không hot.
+
+### Unit E (round 3): noise-in-sea-draw trên device (commit này)
+- noise_g (elementwise vn3a) BIT-EXACT vs numba (4096/4096); noise_img_g (fbm lattice fp64 + cv2-linear upscale) residual max 2.4e-07 = cv2 INTER_LINEAR fixed-point rounding class — xa dưới tolerance 1/255. Xoá mọi asnumpy roundtrip trong draw_g (streak/ring/dish noise + 2 br fields + foam n).
+- c4 f45 raw frame gpu-vs-cpu: max diff 1.1e-05 tại vùng biển (y 813-994), 350x dưới tolerance — trước đây bit-exact vì noise chạy cpu; trade này đổi lấy xoá 6+ host roundtrips/frame. Documented class.
+
+### Unit F (round 3): piccolo/gohan 'shock' KeyError fix — trên gpu-cuda trực tiếp (owner correction: không PR vào main)
+- Root cause: chars/figs_lead.py c3_figs truyền expr='shock' cho cả 4 nhân vật nhưng piccolo/gohan không có 'shock' trong vocabulary → KeyError → h3_head catch và fallback generic head (sai mặt, warning trong logs). Authorial intent đã có sẵn cho piccolo trong toei-style mapping: shock→startled.
+- Fix tại call site (blast radius nhỏ nhất, không đổi resolution semantics): piccolo 'startled', gohan 'terror' (in-vocabulary alarmed-surprise gần nhất). Audit toàn codebase: đây là violation duy nhất.
+- Verify: c3/d2 smoke OK, không còn head-lane warnings; không đổi goku/vegeta.
+
+### Verification cuối round 3 — bảng benchmark end-to-end tổng (production render.py jobs2, pre-encode, RTX 3050 laptop)
+| shot | cpu | gpu | speedup | coverage chính |
+|---|---|---|---|---|
+| g7 40:46 | 158s | 75s | **2.11x** | ki aura/beam/lit/orb + hero3 |
+| c4 28:34 | 56s | 27s | **2.07x** | sea cast+draw+noise (noise-gpu land sau round 2) |
+| a2 20:26 | 65s | 50s | **1.30x** | Dawn sky (sky_vol) — mới round 3 |
+| c2 28:34 | 62s | 57s | 1.09x | CumulusWorld (sky_vol nhỏ) + hero figures |
+| h5 0:8 | 39s | 35s | 1.11x | ink/cairo CPU wall |
+| a1 40:46 | 92s | 88s | 1.05x | ball.py macro + ink CPU wall |
+
+VRAM peak 2286/4096 MiB (round 2 measurement, jobs2; round 3 kernels thêm <100MB noise/shadow nhỏ, cùng envelope — vramwatch log round 3 fail silent nhưng không có thay đổi allocation pattern lớn).
+
+**Quyết định full-film: KHÔNG chạy full-film double-render** — theo steering owner (msg 9897d98ce072): verification giữ ngân sách chặt, machine-hours verification làm chậm production. Coverage thay thế: 41/41 shots pass middle-frame smoke trên GPU path; parity evidence g7/c4/h5/a1/g3/c2 frame-level (bit-identical hoặc documented-class); sky_vol coverage qua a2/c2/g1/f3 smoke + kernel-level capture validation. Chưa verify: phase-dependent paths (cuối shots, warp shakes) chỉ qua middle-frame; full-film end-to-end còn là follow-up nếu owner muốn.
+
+Self-checks pass: db.gpu check bad:0, db.h3gpu OK, db.kigpu OK, db.seagpu 5x xor0, db.volgpu OK (z bit-exact, 1 tie px accepted class), import film ok. CPU fallback GO_NOGPU=1 bit-identical exact (c4/g7 frames verified).
