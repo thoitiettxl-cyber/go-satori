@@ -74,6 +74,9 @@ def _nimg(h, w, sx, sy, ox, oy, z, octs, o):
 
 def nimg(h, w, scale, z=0., seed=0, octs=2, q=4, ax=1., ay=1., ox=0., oy=0.):
     """noise picture; feature size scale px (ax / ay stretch), ox / oy px offset (scroll)"""
+    if _use_gpu():
+        from . import kigpu
+        return kigpu.nimg_g(h, w, scale, z, seed, octs, q, ax, ay, ox, oy)
     hh, ww = h // q + 2, w // q + 2; o = np.empty((hh, ww), f32); sx, sy = scale * ax, scale * ay
     _nimg(hh, ww, q / sx, q / sy, ox / sx, oy / sy, float(z) + seed * 37.17, octs, o)
     return cv2.resize(o, (ww * q, hh * q), interpolation=cv2.INTER_LINEAR)[:h, :w]
@@ -106,6 +109,39 @@ class Path:
 def normals(P):
     T = np.gradient(P, axis=0); T /= np.hypot(T[:, 0], T[:, 1])[:, None] + 1e-9; return np.stack([T[:, 1], -T[:, 0]], -1)
 
+
+
+def _use_gpu():
+    try:
+        from . import gpu
+        return gpu.available()
+    except Exception:
+        return False
+
+
+def xp_arr(a):
+    """numpy array -> float32 cupy when ki fields live on the GPU (so np.minimum(F.D, xp_arr(x)) works on either backend).
+    float32 matters: cupy type promotion would otherwise upcast the field to float64 and the fp32 kernels would misread it"""
+    if _use_gpu():
+        import cupy as cp
+        if not isinstance(a, cp.ndarray): return cp.asarray(a, cp.float32)
+        return a.astype(cp.float32) if a.dtype != cp.float32 else a
+    return a
+
+
+def pub(x):
+    """effect-output boundary: download a cupy layer to numpy for numpy-land consumers; None and numpy pass through"""
+    import cupy as cp
+    return cp.asnumpy(x) if isinstance(x, cp.ndarray) else x
+
+
+def smax_d(D, arr, k):
+    """_smax dispatch: D may be a cupy-resident field level or a numpy array"""
+    import cupy as cp
+    if isinstance(D, cp.ndarray):
+        from . import kigpu
+        return kigpu.smax_g(D, arr, k)
+    return _smax(D, np.ascontiguousarray(arr.astype(f32) if arr.dtype != f32 else arr), float(k))
 
 # ------------------------------------------------------------------ level field
 @njit(cache=True, fastmath=True)
@@ -192,7 +228,11 @@ class Field:
     def __init__(self, L=4, box=None):
         x0, y0, x1, y1 = box or (0, 0, W, H); x0, y0 = int(max(0, x0)), int(max(0, y0)); x1, y1 = int(min(W, x1)), int(min(H, y1))
         self.ok = x1 > x0 and y1 > y0; self.L = L; self.ox, self.oy = x0, y0; self.w, self.h = max(1, x1 - x0), max(1, y1 - y0)
-        self.D = np.full((L, self.h, self.w), -999., f32)
+        if _use_gpu():
+            import cupy as cp
+            self.D = cp.full((L, self.h, self.w), -999., cp.float32)
+        else:
+            self.D = np.full((L, self.h, self.w), -999., f32)
 
     def rib(self, P, HW, k=8., off=None):
         """P (K,2); HW list of L arrays (half width px, may go negative past a tip) ; off = list of L sideways offsets px (scalar/array)"""
@@ -201,11 +241,17 @@ class Field:
         if off is not None:
             N = normals(P); Q = np.stack([P + N * np.broadcast_to(np.asarray(o, float), (len(P),))[:, None] for o in off])
         if not np.isfinite(Q).all(): return self
-        _rib(self.D, self.ox, self.oy, Q, HW, float(k)); return self
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray):
+            from . import kigpu
+            kigpu.rib_g(self.D, Q, HW, float(k), self.ox, self.oy)
+        else:
+            _rib(self.D, self.ox, self.oy, Q, HW, float(k))
+        return self
 
     def sdf(self, arrs, k=8.):
         for l, a in enumerate(arrs):
-            if a is not None: _smax(self.D[l], np.ascontiguousarray(a[self.oy:self.oy + self.h, self.ox:self.ox + self.w].astype(f32)), float(k))
+            if a is not None: smax_d(self.D[l], a[self.oy:self.oy + self.h, self.ox:self.ox + self.w], k)
         return self
 
     def cel(self, cols, cols2=None, grad=None, alpha=None, lw=None, ink=None, seed=0, lscale=.012, aa=1.0, full=True, line_a=1.0):
@@ -218,15 +264,30 @@ class Field:
             for l, c in enumerate(ink):
                 if c is not None: LC[l, :3] = C(c); LC[l, 3] = line_a
         useG = grad is not None; G = np.ascontiguousarray(grad[self.oy:self.oy + self.h, self.ox:self.ox + self.w].astype(f32)) if useG else np.zeros((1, 1), f32)
-        o = np.zeros((self.h, self.w, 4), f32)
-        if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray):
+            from . import kigpu, gpu as _gpu
+            o = kigpu.cel_g(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa)
+            if full and (self.h, self.w) != (H, W):
+                F = cp.zeros((H, W, 4), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = o
+                return F.view(_gpu.GA)
+            return o.view(_gpu.GA)
+        else:
+            o = np.zeros((self.h, self.w, 4), f32)
+            if self.ok: _cel(self.D, A, B, AL, G, useG, LW, LC, float(seed) * 3.3, lscale, self.ox, self.oy, aa, o)
         if not full: return o
         if (self.h, self.w) == (H, W): return o
         F = np.zeros((H, W, 4), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = o; return F
 
     def mask(self, l=0):
-        m = np.clip(self.D[l] + .5, 0, 1)
+        import cupy as cp
+        if isinstance(self.D, cp.ndarray):
+            from . import gpu as _gpu
+            m = cp.clip(self.D[l] + .5, 0, 1).view(_gpu.GA)
+        else: m = np.clip(self.D[l] + .5, 0, 1)
         if (self.h, self.w) == (H, W): return m
+        if isinstance(self.D, cp.ndarray):
+            F = cp.zeros((H, W), cp.float32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F.view(_gpu.GA)
         F = np.zeros((H, W), f32); F[self.oy:self.oy + self.h, self.ox:self.ox + self.w] = m; return F
 
 
@@ -288,6 +349,10 @@ def lick(F, P, b, L=None, k=8., lv=LV, seed=0, kids=2, belly=.22, need=1.25, roo
 # ------------------------------------------------------------------ light
 def bloom(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
     """additive light of the bright part of a premult layer (1/8 size)"""
+    import cupy as cp
+    if isinstance(layer, cp.ndarray):
+        from . import gpu
+        return gpu.bloom_g(layer, thr, r, wts, col, amt)
     h, w = layer.shape[:2]; q = cv2.resize(layer[..., :3], (w // 8, h // 8), interpolation=cv2.INTER_AREA); m = np.clip((q.max(-1) - thr) / (1 - thr), 0, 1)[..., None] * q
     o = sum(wt * cv2.GaussianBlur(m, (0, 0), s / 8.) for s, wt in zip(r, wts))
     if col is not None: o = o * C(col)
@@ -295,16 +360,30 @@ def bloom(layer, thr=.45, r=(5, 18, 52), wts=(.45, .32, .26), col=None, amt=.6):
 
 
 def put(base, layer, op=1.):
+    """premult-over composite; cupy inputs flow straight through and a mixed pair uploads the numpy side (GA auto-conversion keeps numpy-land safe), so frame assembly goes gpu-resident on first contact"""
     if layer is None: return base
+    import cupy as cp
+    if isinstance(base, cp.ndarray) or isinstance(layer, cp.ndarray):
+        from . import gpu as _gpu
+        if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
+        if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
+        return (base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op).view(_gpu.GA)
     return base * (1 - layer[..., 3:4] * op) + layer[..., :3] * op
 
 
 def stack(*ls):
-    """premult layers, first = bottom"""
-    o = None
-    for l in ls:
-        if l is None: continue
-        o = l if o is None else o * (1 - l[..., 3:4]) + l
+    """premult layers, first = bottom; mixed input uploads the numpy side (see put)"""
+    ls = [l for l in ls if l is not None]
+    if not ls: return None
+    import cupy as cp
+    if any(isinstance(l, cp.ndarray) for l in ls):
+        from . import gpu as _gpu
+        ls = [l if isinstance(l, cp.ndarray) else _gpu.ga(l) for l in ls]
+        o = ls[0]
+        for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
+        return o.view(_gpu.GA)
+    o = ls[0]
+    for l in ls[1:]: o = o * (1 - l[..., 3:4]) + l
     return o
 
 
@@ -315,6 +394,8 @@ def add(base, light, protect=None, amt=1.):
 
 
 def displace(img, dx, dy):
+    import cupy as cp
+    if isinstance(img, cp.ndarray): img = cp.asnumpy(img)            # cv2 remap is cpu-side
     x, y = grid(*img.shape[:2]); return cv2.remap(img, x + dx.astype(f32), y + dy.astype(f32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
 

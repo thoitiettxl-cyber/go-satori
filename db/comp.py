@@ -5,6 +5,14 @@ from .paint import rgb, f32, fbm, lum, smooth, grid
 
 
 def over(base, layer, op=1.0):
+    """premult-over; cupy inputs stay on the GPU, a mixed pair uploads the numpy side (GA auto-conversion keeps numpy-land safe)"""
+    import cupy as cp
+    if isinstance(base, cp.ndarray) or isinstance(layer, cp.ndarray):
+        from . import gpu as _gpu
+        if not isinstance(base, cp.ndarray): base = _gpu.ga(base)
+        if not isinstance(layer, cp.ndarray): layer = _gpu.ga(layer)
+        a = layer[..., 3:4] * op
+        return (base * (1 - a) + layer[..., :3] * op).view(_gpu.GA)
     a = layer[..., 3:4] * op
     return base * (1 - a) + layer[..., :3] * op
 
@@ -27,7 +35,14 @@ def soft(b, s, amt=1.0):
     return b + (o - b) * amt
 
 
+def _host(img):
+    """cv2-based frame utilities are cpu-side: a gpu-resident GA frame downloads here once, computed as usual"""
+    import cupy as cp
+    return cp.asnumpy(img) if isinstance(img, cp.ndarray) else img
+
+
 def blur(img, s):
+    img = _host(img)
     if s <= .3: return img
     if s > 12:
         q = 2 if s < 24 else 4 if s < 60 else 8
@@ -79,6 +94,7 @@ def disc_kernel(radius=7.8, rim=.25):
 
 def bokeh(layer, radius=7.8, ca=1.0):
     """disc-aperture defocus of a premultiplied RGBA layer plus ~1px red/blue split"""
+    layer = _host(layer)
     out = cv2.filter2D(layer, -1, disc_kernel(radius), borderType=cv2.BORDER_REPLICATE)
     if ca > 0:
         h, w = out.shape[:2]
@@ -89,6 +105,7 @@ def bokeh(layer, radius=7.8, ca=1.0):
 
 def cam2d(img, cx=W / 2, cy=H / 2, zoom=1.0, rot=0.0, w=W, h=H, interp=cv2.INTER_LINEAR, border=cv2.BORDER_REFLECT_101):
     """stand camera over a (possibly larger) painting: (cx,cy) in painting px lands at frame centre"""
+    img = _host(img)
     c, s = math.cos(rot) / zoom, math.sin(rot) / zoom
     M = np.float32([[c, -s, cx - c * w / 2 + s * h / 2], [s, c, cy - s * w / 2 - c * h / 2]])
     fl = interp | cv2.WARP_INVERSE_MAP
@@ -203,8 +220,8 @@ def lerp_keys(f, keys, e=ease):
 _vig2 = {}
 
 
-def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
-           grade=None, soft=.16, sat=1.0):
+def finish_cpu(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
+               grade=None, soft=.16, sat=1.0):
     """TV-anime compositing finish: soft diffusion (pro-mist), thresholded bloom, corner chromatic split, vignette, shoulder, grain.
     grade = (shadow_hex, mid_gain_rgb, high_hex, amt) gentle split tone.  img float RGB, may exceed 1."""
     img = np.maximum(img.astype(f32), 0); h, w = img.shape[:2]
@@ -237,3 +254,29 @@ def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, v
     env = np.clip(1.1 - .9 * lum(img) ** 1.4, .18, 1.1)
     img = img + (n[oy:oy + h, ox:ox + w] * env * grain)[..., None]
     return np.clip(img, 0, 1)
+
+
+# ------------------------------------------------------------- GPU dispatch (CUDA optional; CPU fallback identical)
+def _use_gpu():
+    from . import gpu
+    return gpu.available()
+
+
+def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
+           grade=None, soft=.16, sat=1.0):
+    """the live finish: computed on the CUDA GPU when one is usable (db/gpu.py), else the CPU path.  Same result either way."""
+    if _use_gpu():
+        from . import gpu
+        return gpu.finish(img, f, bloom=bloom, bloom_thr=bloom_thr, halation=halation, grain=grain, vig=vig, lift=lift, ca=ca, shoulder=shoulder, grade=grade, soft=soft, sat=sat)
+    return finish_cpu(img, f, bloom, bloom_thr, halation, grain, vig, lift, ca, shoulder, grade, soft, sat)
+
+
+_to8_cpu = to8
+
+
+def to8(img, f=0):
+    """uint8 dithered conversion: GPU when usable, else CPU.  Same dither stream, same output either way."""
+    if _use_gpu():
+        from . import gpu
+        return gpu.to8(img, f)
+    return _to8_cpu(img, f)

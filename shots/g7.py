@@ -47,7 +47,12 @@ class Shot:
 
     def push(self, img, f, c=(960, 540), base=1.0):
         """every syllable pushes the frame: up on the frame, decays in 8"""
-        k = [f - q for q in SYL if f >= q][-1]; z = base + .050 * math.exp(-k / 2.6) + .0012 * k; sx, sy = kit.shake(f, 8., 5, 2.2, f - k); return cv2.warpAffine(img, np.float32([[z, 0, (1 - z) * c[0] + sx], [0, z, (1 - z) * c[1] + sy]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        k = [f - q for q in SYL if f >= q][-1]; z = base + .050 * math.exp(-k / 2.6) + .0012 * k; sx, sy = kit.shake(f, 8., 5, 2.2, f - k); M = np.float32([[z, 0, (1 - z) * c[0] + sx], [0, z, (1 - z) * c[1] + sy]])
+        import cupy as cp
+        if isinstance(img, cp.ndarray):                              # gpu-resident frame: warp on-device, never round-trips (kernel takes the dst->src map)
+            from db import gpu as _gpu
+            return _gpu.warp_affine(cp.ascontiguousarray(img, cp.float32), cv2.invertAffineTransform(M))
+        return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
 
     def stones(self, f, f0, cam, n, front=False, amt=1., col=('#4a3560', '#241a3a', '#c79aa8')):
         """pebbles that lift off the ground and hang, each one on its own clock"""
@@ -81,7 +86,10 @@ class Shot:
 
     def burn(self, img, lay, f, kind, p, seed, face, h):
         """aura that stays behind the drawing: full flame, only a thin light on the body"""
-        AU = ki.aura(lay, f, kind, p, seed, height=h * .82, width=.70, face=face, veil=.16, front=.10); img0 = img; img = AU.under(img) if AU.back is not None else img; a = lay[..., 3]; img = img if kind == 'blue' else self.gap(img0, img, a); e = cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))); e = cv2.GaussianBlur(e, (0, 0), 1.2)[..., None] * .88; img = img * (1 - e) + e * rgb('#0a1c5c' if kind == 'blue' else '#5c2204')          # a dark rim keeps the drawing off its own fire
+        AU = ki.aura(lay, f, kind, p, seed, height=h * .82, width=.70, face=face, veil=.16, front=.10); img0 = img; img = AU.under(img) if AU.back is not None else img; a = lay[..., 3]
+        import cupy as cp
+        if isinstance(a, cp.ndarray): a = cp.asnumpy(a)             # cv2 dilate below is cpu-side; the layer itself stays resident
+        img = img if kind == 'blue' else self.gap(img0, img, a); e = cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))); e = cv2.GaussianBlur(e, (0, 0), 1.2)[..., None] * .88; img = img * (1 - e) + e * rgb('#0a1c5c' if kind == 'blue' else '#5c2204')          # a dark rim keeps the drawing off its own fire
         img = ki.put(img, ki.lit(lay, kind, p * .30, f, seed, face, tint=.02, core=.05)); return AU.over(img) if AU.back is not None else img
 
     SLAB = ((-70, 330, 150, -.16, 0), (235, 250, 96, .10, 1.2), (470, 300, 70, -.06, .6), (760, 330, 58, .05, 1.8), (1080, 300, 66, -.05, 1.0), (1330, 260, 92, -.14, .3), (1560, 300, 128, .12, 1.4), (1800, 320, 190, .18, .5))

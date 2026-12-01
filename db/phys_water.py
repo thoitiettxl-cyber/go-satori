@@ -59,11 +59,19 @@ class Sea:
     def __init__(self, W_=None): self.W_ = waves() if W_ is None else W_
 
     def cast(self, cam, t, ring=None, dish=None, near=.6, far=6000., h=H, w=W):
-        D = np.zeros((h, w), f32); Z = np.zeros((h, w), f32); GX = np.zeros((h, w), f32); GY = np.zeros((h, w), f32); AM = np.ones((h, w), f32); fw = cam.R[2]; nrm = math.hypot(fw[0], fw[1])
-        _cast(h, w, cam.f, cam.cx, cam.cy, *cam.eye, fw[0] / nrm, fw[1] / nrm, float(t), self.W_, np.zeros(8) if ring is None else np.array([*ring] + [0.] * (8 - len(ring)), float), np.zeros(5) if dish is None else np.asarray(dish, float), near, far, D, Z, GX, GY, AM); return D, Z, GX, GY, AM
+        fw = cam.R[2]; nrm = math.hypot(fw[0], fw[1]); rg = np.zeros(8) if ring is None else np.array([*ring] + [0.] * (8 - len(ring)), float); ds = np.zeros(5) if dish is None else np.asarray(dish, float)
+        from . import seagpu
+        if seagpu.available(): return seagpu.cast(h, w, cam.f, cam.cx, cam.cy, *cam.eye, fw[0] / nrm, fw[1] / nrm, float(t), self.W_, rg, ds, near, far)
+        D = np.zeros((h, w), f32); Z = np.zeros((h, w), f32); GX = np.zeros((h, w), f32); GY = np.zeros((h, w), f32); AM = np.ones((h, w), f32)
+        _cast(h, w, cam.f, cam.cx, cam.cy, *cam.eye, fw[0] / nrm, fw[1] / nrm, float(t), self.W_, rg, ds, near, far, D, Z, GX, GY, AM); return D, Z, GX, GY, AM
 
     def draw(self, cam, t, pal='night', light=(0, 1., .25), ring=None, dish=None, road=1., road_w=.10, road_col=None, fog=None, foam=.0, h=H, w=W, sky=.5, lit_bias=0., far=6000., near=.6, sss=None, crest=None, light2=None, streak=None):
-        pal = _pw(pal); D, Z, GX, GY, AM = self.cast(cam, t, ring, dish, near, far, h, w); m = D > 0; y, x = np.mgrid[0:h, 0:w].astype(f32); fw = cam.R[2]; nrm = math.hypot(fw[0], fw[1]); fx, fy = fw[0] / nrm, fw[1] / nrm; rx, ry = fy, -fx; u = (x + .5 - cam.cx) / cam.f; vx = fx + rx * u; vy = fy + ry * u; vz = -(y + .5 - cam.cy) / cam.f; vl = np.sqrt(vx * vx + vy * vy + vz * vz); vx, vy, vz = vx / vl, vy / vl, vz / vl
+        pal = _pw(pal); D, Z, GX, GY, AM = self.cast(cam, t, ring, dish, near, far, h, w)
+        import cupy as cp
+        if isinstance(D, cp.ndarray):
+            from . import seagpu
+            return seagpu.draw_g(cam, t, D, Z, GX, GY, AM, pal, light, ring, dish, road, road_w, road_col, fog, foam, h, w, sky, lit_bias, sss, crest, light2, streak)
+        m = D > 0; y, x = np.mgrid[0:h, 0:w].astype(f32); fw = cam.R[2]; nrm = math.hypot(fw[0], fw[1]); fx, fy = fw[0] / nrm, fw[1] / nrm; rx, ry = fy, -fx; u = (x + .5 - cam.cx) / cam.f; vx = fx + rx * u; vy = fy + ry * u; vz = -(y + .5 - cam.cy) / cam.f; vl = np.sqrt(vx * vx + vy * vy + vz * vz); vx, vy, vz = vx / vl, vy / vl, vz / vl
         nl = np.sqrt(GX * GX + GY * GY + 1); nx, ny, nz = -GX / nl, -GY / nl, 1 / nl; L = unit(light); hx, hy_, hz = L[0] - vx, L[1] - vy, L[2] - vz; hl = np.sqrt(hx * hx + hy_ * hy_ + hz * hz); spec = (nx * hx + ny * hy_ + nz * hz) / hl
         away = nx * fx + ny * fy                              # + = face tilts away from us: shows sky; - = we look into the water
         s1 = away + lit_bias; aa = lambda v, th: (lambda g: np.clip((v - th) / g + .5, 0, 1))(np.clip(np.abs(cv2.Sobel(v, cv2.CV_32F, 1, 0, ksize=1)) + np.abs(cv2.Sobel(v, cv2.CV_32F, 0, 1, ksize=1)), .004, .4) * .6)

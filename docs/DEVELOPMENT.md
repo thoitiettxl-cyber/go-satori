@@ -20,6 +20,8 @@ micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo 
 
 uv project (any OS, used by `.agents/skills/`): `uv sync` creates `.venv` from `pyproject.toml` / `uv.lock` (the same packages), then run every tool as `uv run python tools/<tool>.py ...`. Exit 0, about 10 s on a warm cache. ffmpeg and ffprobe come from `PATH`. Only verified on Windows: pycairo publishes Windows wheels only, so on macOS/Linux `uv sync` builds it from source and needs the Cairo headers plus a compiler (`brew install cairo pkg-config`, or `apt install libcairo2-dev pkg-config python3-dev build-essential`) [?]. The micromamba line above avoids that.
 
+Optional CUDA acceleration (never required; the CPU fallback is bit-identical to rendering without it): `uv sync --extra gpu` or `uv pip install cupy-cuda12x[ctk]`. Needs an NVIDIA GPU with a CUDA-12 driver; verified on RTX 3050 Laptop, driver 555.97 (`db/gpu.py`, numba.cuda does not work on Windows pip numba, CuPy is the only CUDA path). No CUDA on macOS — the extra is optional so plain `uv sync` is unaffected.
+
 Windows, used for the runs in these docs (writes only inside the git-ignored `.mm/`; ffmpeg and ffprobe must be on `PATH`):
 
 ```bash
@@ -51,11 +53,23 @@ Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT
 
 ## Environment variables
 
+### CUDA kernel-argument dtype rules (hard-won, applies to every new kernel)
+
+Two silent-corruption traps cost hours; both are now guarded in `db/kigpu.py`/`db/h3gpu.py`:
+1. **Scalar kernel arguments must be wrapped explicitly** (`np.int32(v)` / `np.float32(v)`).  Raw Python ints/floats are
+   converted by cupy with its own type inference and can misalign every parameter that follows, producing deterministic
+   garbage with no error raised.  Arrays are fine; scalars are not.
+2. **float64 upcast kills fp32 kernels.**  cupy type promotion (`np.minimum(cp_f32, cp_f64)` etc.) silently upcasts a
+   resident array to float64; the fp32 kernel then misreads every byte.  CPU numba never notices because it recompiles
+   per dtype.  `xp_arr()` in `db/ki_core.py` forces float32 for exactly this reason; `db/kigpu._f32d` hard-asserts.
+
+
 | Name | Read at | Meaning |
 |---|---|---|
 | `FORCE` | `tools/film.py:35` | assemble even if shots are missing or short |
 | `NUMBA_NUM_THREADS` | `tools/render.py:4` (default 2 per worker) | numba threads per render worker |
 | `GO_NOFIG` | `db/storm.py:11` | disable the `shots/<id>_fig.py` hook layers (frames come out without those figures) |
+| `GO_NOGPU` | `db/gpu.py:31` | force the CPU path even when a CUDA GPU is usable (otherwise comp.finish/to8 and `tools/render.py` use the GPU automatically) |
 | `BD_FAST` | `shots/d2.py:12`, `shots/g1.py:11` | cheap draft backdrops in d2 and g1; not the final look |
 | `VOUT` | `audio/voice.mjs:88,90`, `audio/voice_cut.mjs:4` | output folder for voice stems (needs a trailing `/` in `voice.mjs`); also skips `out/vocal_dry.wav` |
 | `VL` | `audio/voice.mjs:20,44,46` | comma list of score line ids to sing (others silent) |
@@ -78,3 +92,9 @@ Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT
 | `UnicodeDecodeError: 'charmap' codec` in new Python code | `open()` of a text file without `encoding='utf-8'` | add the encoding (`docs/GOTCHAS.md` section 2) |
 | QA script exits 0 but no image | `qa/<lane>/` missing, `cv2.imwrite` failure ignored | `mkdir -p qa/<lane>` |
 | `micromamba: command not found` | not installed | install micromamba (README link) or use the uv route |
+
+### CUDA round-2 traps (glue residency era, 2026-12-01)
+- `GA` (db/gpu.py) auto-uploads numpy operands in mixed ufuncs but cv2 uses the buffer protocol, not `__array__`: cv2 on a GA array fails loudly with `(-5:Bad argument)`. cv2-on-frame call sites that can sit after the first ki contact must be converted by hand (host-convert the alpha, or use the gpu twin). gpu warpAffine kernels take the dst->src map: pass `cv2.invertAffineTransform(M)`, not the cv2 matrix.
+- Effect functions whose inputs feed cpu-side cv2 feature extraction (aura/lit/light_on masks, distance transforms) must host-convert just the alpha channel early; the rgb chains can still read the resident layer zero-copy.
+- cupy memory pools cache per process: multi-worker renders climb past 3 GiB without `cp.get_default_memory_pool().free_all_blocks()` per frame (tools/render.py does this in both the worker and the parent loop).
+- nvidia-smi `memory.used` on WDDM is machine-wide and per-process memory is [N/A]: measure vram peaks only on an otherwise idle gpu.

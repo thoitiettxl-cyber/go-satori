@@ -32,3 +32,28 @@ from .ki_beam import Axis2, Axis3, beam, body_field, streams, swells, collar, he
 from .ki_hit import ring, ring3, ring_strokes, circle3, ellipse_pts, refract_ring, cone, vanish, impact, inkwash, water_ring
 from .ki_trail import trail, trail_cel, head, clash_star, sea_dent, punch
 from .ki_scene import puffs, cumulus, heap, rock, chunk, moon, sea_uv, sea_waves
+
+
+# ------------------------------------------------------------------ gpu boundary
+def _pub(o):
+    """effect outputs that live on the gpu are handed out as GA views (auto-converting, never plain cupy), so mixed numpy compositing in shots can never raise"""
+    import cupy as cp
+    from .gpu import GA
+    if isinstance(o, cp.ndarray): return o if isinstance(o, GA) else o.view(GA)
+    if isinstance(o, tuple): return tuple(_pub(x) for x in o)
+    if isinstance(o, list): return [_pub(x) for x in o]
+    return o
+
+
+import types as _types
+for _n, _f in list(globals().items()):
+    if isinstance(_f, _types.FunctionType) and not _n.startswith('_') and str(getattr(_f, '__module__', '')).startswith('db.ki'):
+        def _mk(f):
+            def w(*a, **k):
+                r = f(*a, **k)
+                if isinstance(r, Aura):
+                    for an in ('back', 'front', 'light'): setattr(r, an, _pub(getattr(r, an, None)))
+                    return r
+                return _pub(r)
+            w.__wrapped__ = f; w.__name__ = f.__name__; return w
+        globals()[_n] = _mk(_f)

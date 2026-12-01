@@ -363,8 +363,17 @@ class Vol:
         h, w = cam.h, cam.w; Z = np.full((h, w), 1e9, f32); ID = np.full((h, w), -1, np.int32); NX = np.zeros((h, w), f32); NY = np.zeros((h, w), f32)
         out = np.zeros((h, w, 3), f32); A = np.zeros((h, w), f32); V = np.zeros((h, w), f32)
         if len(ix) == 0: return dict(rgb=out, a=A, z=Z, v=V)
-        _splat(Z, ID, NX, NY, x[ix].astype(f32), y[ix].astype(f32), pr[ix].astype(f32), z[ix].astype(f32), R[ix], self.S[ix], np.ones(len(ix), f32), f32(wob), NB, f32(zr[0]))
-        if zr[1] < 1e8: ID[Z > zr[1]] = -1
+        from . import gpu as _g
+        useg = _g.available()
+        if useg:
+            import cupy as cp
+            from . import volgpu as vg
+            Zg, IDg, NXg, NYg = vg.splat_g(h, w, x[ix].astype(f32), y[ix].astype(f32), pr[ix].astype(f32), z[ix].astype(f32), R[ix], self.S[ix], np.ones(len(ix), f32), f32(wob), f32(zr[0]))
+        else:
+            _splat(Z, ID, NX, NY, x[ix].astype(f32), y[ix].astype(f32), pr[ix].astype(f32), z[ix].astype(f32), R[ix], self.S[ix], np.ones(len(ix), f32), f32(wob), NB, f32(zr[0]))
+        if useg:
+            if zr[1] < 1e8: IDg[Zg > zr[1]] = -1
+        elif zr[1] < 1e8: ID[Z > zr[1]] = -1
         fg = dict(d=1e7, p=1.2, col=None); fg.update(fog or {}); usesky = fg['col'] is None and sky is not None
         fc = np.zeros(3, f32) if fg['col'] is None else (rgb(fg['col']) if isinstance(fg['col'], str) else np.asarray(fg['col'], f32))
         ms = dict(z=0., h=1., col='#ffffff', amt=0.); ms.update(mist or {}); mc = rgb(ms['col']) if isinstance(ms['col'], str) else np.asarray(ms['col'], f32)
@@ -374,17 +383,33 @@ class Vol:
         if pal.ndim == 2: pal = pal[None]
         pl = lamps or []; PLp = np.array([q['pos'] for q in pl], f32).reshape(-1, 3); PLc = np.array([rgb(q['col']) if isinstance(q['col'], str) else q['col'] for q in pl], f32).reshape(-1, 3); PLi = np.array([q.get('I', 1.) for q in pl], f32); PLr = np.array([q.get('r', 300.) for q in pl], f32)
         cf, ccx, ccy, Ri = f32(cam.f), f32(cam.cx), f32(cam.cy), R[ix]
-        B = np.zeros((h, w, 5), f32)
-        _gbuf(B, Z, ID, NX, NY, eye, Rm, cf, ccx, ccy, Ri, Pm[ix], self.FN[ix], self.PR[ix], self.smap if shadow else np.full((8, 8), 1e9, f32), self.bu, self.bv, self.bw, self.su, self.sv, self.sk, f32(mixn[0]), f32(mixn[1]), f32(mixn[2]), f32(noise), f32(ncell), f32(sh_soft), f32(brush))
-        if melt > 0:
-            T = np.zeros_like(B); Pr = self.PR[ix]; F = B
-            for k in range(melt):
-                _atrous(B, T, Z, ID, Ri, Pr, 1 << k, False, f32(tol)); _atrous(T, B, Z, ID, Ri, Pr, 1 << k, True, f32(tol))
-                if k == fine: F = B.copy()
-        else: F = B
-        qq = np.array([tl, el, th, eh, noise, sil, silw, bounce, grain, skyl, kd, acc, accs, silr, deep], f32)
-        _tone(out, A, V, B, F, Ri, Z, ID, NX, NY, eye, Rm, cf, ccx, ccy, self.PAL[ix], self.BASE[ix], self.FOOT[ix], pal, L, f32(sc[0]), f32(sc[1]), f32(sin_), f32(fg['d']), f32(fg['p']), fc, usesky, sky if usesky else np.zeros((1, 1, 3), f32),
-              f32(ms['z']), f32(ms['h']), mc, f32(ms['amt']), qq, f32(near[0]), f32(near[1]), PLp, PLc, PLi, PLr)
+        smap = self.smap if shadow else np.full((8, 8), 1e9, f32)
+        if useg:
+            B = cp.zeros((h, w, 5), cp.float32)
+            vg.gbuf_g(B, Zg, IDg, NXg, NYg, eye, Rm, cf, ccx, ccy, Ri, Pm[ix], self.FN[ix], self.PR[ix], smap, self.bu, self.bv, self.bw, self.su, self.sv, self.sk, f32(mixn[0]), f32(mixn[1]), f32(mixn[2]), f32(noise), f32(ncell), f32(sh_soft), f32(brush))
+            if melt > 0:
+                T = cp.zeros_like(B); Pr = self.PR[ix]; F = B
+                for k in range(melt):
+                    vg.atrous_g(B, T, Zg, IDg, Ri, Pr, 1 << k, False, f32(tol)); vg.atrous_g(T, B, Zg, IDg, Ri, Pr, 1 << k, True, f32(tol))
+                    if k == fine: F = B.copy()
+            else: F = B
+            qq = np.array([tl, el, th, eh, noise, sil, silw, bounce, grain, skyl, kd, acc, accs, silr, deep], f32)
+            outg = cp.zeros((h, w, 3), cp.float32); Ag = cp.zeros((h, w), cp.float32); Vg = cp.zeros((h, w), cp.float32)
+            vg.tone_g(outg, Ag, Vg, B, F, Ri, Zg, IDg, NXg, NYg, eye, Rm, cf, ccx, ccy, self.PAL[ix], self.BASE[ix], self.FOOT[ix], pal, L, f32(sc[0]), f32(sc[1]), f32(sin_), f32(fg['d']), f32(fg['p']), fc, usesky, sky if usesky else np.zeros((1, 1, 3), f32),
+                      f32(ms['z']), f32(ms['h']), mc, f32(ms['amt']), qq, f32(near[0]), f32(near[1]), PLp, PLc, PLi, PLr)
+            out, A, V, Z = cp.asnumpy(outg), cp.asnumpy(Ag), cp.asnumpy(Vg), cp.asnumpy(Zg)
+        else:
+            B = np.zeros((h, w, 5), f32)
+            _gbuf(B, Z, ID, NX, NY, eye, Rm, cf, ccx, ccy, Ri, Pm[ix], self.FN[ix], self.PR[ix], smap, self.bu, self.bv, self.bw, self.su, self.sv, self.sk, f32(mixn[0]), f32(mixn[1]), f32(mixn[2]), f32(noise), f32(ncell), f32(sh_soft), f32(brush))
+            if melt > 0:
+                T = np.zeros_like(B); Pr = self.PR[ix]; F = B
+                for k in range(melt):
+                    _atrous(B, T, Z, ID, Ri, Pr, 1 << k, False, f32(tol)); _atrous(T, B, Z, ID, Ri, Pr, 1 << k, True, f32(tol))
+                    if k == fine: F = B.copy()
+            else: F = B
+            qq = np.array([tl, el, th, eh, noise, sil, silw, bounce, grain, skyl, kd, acc, accs, silr, deep], f32)
+            _tone(out, A, V, B, F, Ri, Z, ID, NX, NY, eye, Rm, cf, ccx, ccy, self.PAL[ix], self.BASE[ix], self.FOOT[ix], pal, L, f32(sc[0]), f32(sc[1]), f32(sin_), f32(fg['d']), f32(fg['p']), fc, usesky, sky if usesky else np.zeros((1, 1, 3), f32),
+                  f32(ms['z']), f32(ms['h']), mc, f32(ms['amt']), qq, f32(near[0]), f32(near[1]), PLp, PLc, PLi, PLr)
         g = dict(rgb=out, a=A, z=Z, v=V)
         return soften(g, lost) if lost > 0 else g
 
@@ -458,6 +483,12 @@ def _floor(out, eye, Rm, f, cx, cy, z0, l, ky, sx, sy, SM, bu, bv, bw, su, sv, s
 
 
 def floor_field(V, cam, z0, l=400., ky=1.5, sun=(0., 1.), seed=3, off=(0., 0.), soft=.01):
+    from . import gpu as _g
+    if _g.available():
+        import cupy as cp
+        from . import volgpu as vg
+        og = vg.floor_g((cam.h, cam.w), np.asarray(cam.eye, f32), cam.R.astype(f32), f32(cam.f), f32(cam.cx), f32(cam.cy), f32(z0), f32(l), f32(ky), f32(sun[0]), f32(sun[1]), V.smap, V.bu, V.bv, V.bw, V.su, V.sv, V.sk, seed, f32(off[0]), f32(off[1]), f32(soft))
+        return cp.asnumpy(og)
     out = np.zeros((cam.h, cam.w, 6), f32)
     _floor(out, np.asarray(cam.eye, f32), cam.R.astype(f32), f32(cam.f), f32(cam.cx), f32(cam.cy), f32(z0), f32(l), f32(ky), f32(sun[0]), f32(sun[1]), V.smap, V.bu, V.bv, V.bw, V.su, V.sv, V.sk, seed, f32(off[0]), f32(off[1]), f32(soft))
     return out

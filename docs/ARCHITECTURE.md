@@ -49,6 +49,8 @@ Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, 
 
 `Shot.frame(f)` composites layers from `db/` and `chars/` -> `db.comp.finish(img, f, **Shot.finish)` -> `db.comp.to8(img, f)` (uint8, dithered with `default_rng(77 + f)`, `db/comp.py:161-164`) -> ffmpeg pipe (`tools/render.py:26`: rawvideo rgb24 -> libx264 `-crf 6 -pix_fmt yuv444p`) or JPEG via `db.comp.save` (`db/comp.py:167-169`).
 
+With a usable CUDA GPU (`db/gpu.py`, cupy optional) the heavy parts run on-device and the frame itself is gpu-resident through most of the compositing chain: ki effect fields (`db/kigpu.py`), the hero3 SDF march (`db/h3gpu.py`), the sea height-field cast and shading (`db/seagpu.py`), compositing glue and finishing (`db/gpu.py`). `GA` (`db/gpu.py`) is a cupy subclass that auto-uploads numpy operands in mixed ufuncs, so shots need no conversion: frame assembly migrates on first ki contact, the few cv2-on-frame call sites that collide are converted by hand, and exactly one host download happens at the `tools/render.py` worker IPC boundary. Without a GPU (or with `GO_NOGPU=1`) every dispatch falls back to the bit-identical CPU implementation.
+
 ## 4. Modules (picture)
 
 | Path | Role | Evidence |
@@ -58,6 +60,7 @@ Order of the full build is in `README.md` ("Build"). `out/`, `cache/`, `dist/`, 
 | `db/sheet2d.py`, `db/d2fig.py`, `chars/d2/` | hand-written 2-D cel model-sheet specs, their cutout-puppet rig, and the hero3-driven in-shot adapter | `db/sheet2d.py`, `db/d2fig.py`, `.agents/skills/go-draw-from-reference/SKILL.md` |
 | `db/hands.py`, `db/handsdf.py`, `db/glove.py`, `db/hands_sleeve.py` | posable hands and gloves | |
 | `db/ki*.py` (`db/ki.py` re-exports) | auras, beams, bolts, orbs, impact frames, trails | `db/ki.py` |
+| `db/gpu.py`, `db/kigpu.py`, `db/h3gpu.py`, `db/seagpu.py` | optional CUDA acceleration: finishing + compositing interop (`GA`), ki level-field engine, hero3 SDF march, sea cast + shading | `db/gpu.py` header, round-2 entries in `PROGRESS.md` |
 | `db/phys*.py` (`db/phys.py` re-exports) | rock, dust, rain, water, blast and pressure waves | |
 | `db/land*.py`, `db/sky*.py`, `db/clouds.py`, `db/grass.py`, `db/moon*.py`, `db/skim.py` | places, skies, clouds, sea, the moon | |
 | `db/letters*.py`, `db/sumi.py` | EGO monument, manga page, brush title (`Satori`), sumi brush simulator | `db/letters_brush.py:254`, `db/letters_3d.py:469` |

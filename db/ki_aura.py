@@ -1,5 +1,6 @@
 """ki aura: flame that hugs any figure mask, streams along one flow, tears off in tongues.  See db/ki.py for usage."""
 from .ki_core import *
+from .ki_core import xp_arr, pub
 
 
 class Hug:
@@ -100,6 +101,8 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     height = tongue length / figure height; up = flow direction (opposite of travel when flying); face=(x,y,r) kept clear; power from envelope().
     keep=[(x,y,r), ...] circles (face, fists) round which the flame thins; fringe = amount of small sharp tips on the edge; sharp = tip sharpness"""
     if mask.ndim == 3: mask = mask[..., 3]
+    import cupy as cp
+    if isinstance(mask, cp.ndarray): mask = cp.asnumpy(mask)        # flow/distance features are cpu-side by design: one small host copy of the alpha, the flame itself never leaves the GPU
     if kind == 'silver': return aura_ui(mask, f, power, seed, face=face, up=up, hug=hug)
     if kind == 'goldblue':
         hug = hug or Hug(mask, up); B = aura(mask, f, 'blue', power, seed + 50, height * 1.20, dens * .8, up, step, width * 1.25, veil * .6, fill, ink, 0., face, lat * 1.3, wob, light * .7, sparks, bottom, hug, ground, keep, fringe, sharp); A = aura(mask, f, 'gold', power, seed, height * .92, dens, up, step, width * .80, 0., fill, ink, 0., face, lat * .9, wob, light, sparks, bottom, hug, ground, keep, fringe, sharp)
@@ -108,7 +111,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
         for Q, L, b, sd, tear in _parcels(hug, 26, t * .9, seed + 70, U * height * .75 * min(1.2, power), .085, (1.3, 2.1), -.2, wob=wob, inset=-U * .02, K=16): F.rib(Q, lwidths(len(Q), L, b, LV, .40, .7, 1.2), U * .008)
         o = F.cel(PAL['blue']['c'], _AUR2['blue'], None, None, (max(1., U * .003), 0, 0, 0), (PAL['blue']['ink'], None, None, None), seed); A.back = stack(B.back, A.back, o); A.light = A.light + B.light * (1 - .8 * A.back[..., 3:4]); A.kind = kind
         if front: A.front = _front(hug, mask, t, seed + 21, U * height * .62, PAL['blue'], _AUR2['blue'], 40, U * .02, front, face, wob)
-        return A
+        A.back, A.front, A.light = pub(A.back), pub(A.front), pub(A.light); return A
     ld = .55 if ground else .12; lat = lat if ground else lat * .45                                    # flying: short and close at the leading end, streaming long behind
     p = power; hug = hug or Hug(mask, up); none = Aura(back=None, front=None, light=None, hug=hug, mask=mask, kind=kind, power=p, f=f, seed=seed, face=face)
     if p <= .02 or not hug.any: return none
@@ -123,7 +126,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     # far veil: big translucent blades
     V = Field(2); V.sdf([np.minimum(band * .8 - dist, cut), None], k)
     for Q, L, b, sd, tear in _parcels(hug, int(n * .55), t * .8, seed + 9, hm * 1.40, .115 * width, (1.1, 1.9), -.4, lat=lat * 1.30, wob=wob, lead=ld): V.rib(Q, twidths(len(Q), L, b, LV[:2], .22, 1.5 * sharp) if tear == 0 else lwidths(len(Q), L, b * .8, LV[:2], .35), k)
-    if ground: V.D = np.minimum(V.D, (cut + U * .015 + U * .03 * nz)[None])
+    if ground: V.D = np.minimum(V.D, xp_arr((cut + U * .015 + U * .03 * nz)[None]))
     back = V.cel((P_['c'][0], P_['c'][1]), (C2[0], C2[0]), g, (veil * .75, veil), seed=seed)
     # main flame: a thin hugging mass, long blades, and an edge made of small sharp tips; the palest tone lives only inside the blades
     M = Field(4); M.sdf([np.minimum(band - dist, cut), np.minimum(band * .62 - dist, cut - U * .006), np.minimum(band * .16 - dist, cut - U * .012), None], k)
@@ -135,8 +138,8 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
         nf = int(np.clip(hug.tot / (U * .022) * fringe, 24, 200))
         for Q, L, b, sd, tear in _parcels(hug, nf, t * 1.2, seed + 61, U * (.10 + .10 * p), .125, (2.0, 3.4), -.40, lat=lat * 1.1, wob=wob * .6, K=9, inset=-U * .004, lead=ld): M.rib(Q, twidths(9, L, b, LV, .16, 1.6 * sharp) if tear < .12 else lwidths(9, L, b * .7, LV, .34), k * .5)
     if bottom and ground: _skirt(M, hug, t, seed + 3, hm * .50 * bottom, .14 * width, k)
-    if ground: M.D = np.minimum(M.D, (cut + U * .022 + U * .032 * nz - .10 * U * np.clip(np.abs((grid()[0] - hug.c[0]) * hug.ax[0] + (grid()[1] - hug.c[1]) * hug.ax[1]) / hug.half - .9, 0, 1) ** 2)[None])
-    if np.ndim(er): M.D = M.D - (er * np.clip(dist / (U * .004), 0, 1))[None] * np.array([.8, .9, 1.1, 1.3], f32)[:, None, None]
+    if ground: M.D = np.minimum(M.D, xp_arr((cut + U * .022 + U * .032 * nz - .10 * U * np.clip(np.abs((grid()[0] - hug.c[0]) * hug.ax[0] + (grid()[1] - hug.c[1]) * hug.ax[1]) / hug.half - .9, 0, 1) ** 2)[None]))
+    if np.ndim(er): M.D = M.D - xp_arr((er * np.clip(dist / (U * .004), 0, 1))[None] * np.array([.8, .9, 1.1, 1.3], f32)[:, None, None])
     lw = (max(1.1, U * .0028), 0, max(.8, U * .0017), 0) if ink else None
     main = M.cel(P_['c'], C2, g, (1., 1., fill, fill), lw, (P_['ink'], None, P_['c'][0], None), seed + int(t * 12), .014)
     I = Field(3)                                             # furnace behind the body: rising blades inside the mass
@@ -157,7 +160,7 @@ def aura(mask, f, kind='gold', power=1., seed=1, height=.46, dens=1., up=(0., -1
     li = None
     if light:
         li = bloom(main, .5, (6, 26, 90), (.22, .22, .26), P_['glow'], .62 * light * min(1.4, p)); li = li * (1 - .55 * main[..., 3:4])
-    none.back, none.front, none.light = back, fr, li; return none
+    none.back, none.front, none.light = pub(back), pub(fr), pub(li); return none
 
 
 def _skirt(F, hug, t, seed, h, wf, k):
@@ -184,7 +187,7 @@ def _front(hug, mask, t, seed, h, P_, C2, n, k, amt, face, wob):
     for Q, L, b, sd, tear in _parcels(hug, max(8, int(n * .42 * amt * 2)), t, seed, h, .115, (1.6, 2.8), -.9, hbias=lambda p, a, du: 1.1 if a < .55 else (.55 if a < .8 else .0), wob=wob, inset=inset, K=16):
         if L > h * .16: F.rib(Q, lwidths(len(Q), L, b, LV, .38, .7, 1.15), k * .4)
     o = F.cel(P_['c'], C2, None, (.82, .9, .95, 1.), (max(1., hug.U * .0022), 0, 0, 0), (P_['ink'], None, None, None), seed)
-    if face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); o *= np.clip((d - face[2]) / 6, 0, 1)[..., None]
+    if face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); o *= xp_arr(np.clip((d - face[2]) / 6, 0, 1))[..., None]
     return o
 
 
@@ -219,8 +222,8 @@ def aura_ui(mask, f, power=1., seed=1, face=None, up=(0., -1.), hug=None, thread
         x = t * (.30 + .3 * h1(seed, i, 31)) + h1(seed, i, 32); c = math.floor(x); tau = x - c; sd = int(seed * 53 + i * 11 + c * 3) & 0xffffff; p = hug.c + hug.ax * hug.half * (h1(sd, 1) * 2 - 1) * 2.0 + hug.up * (hug.bot + hug.U * (h1(sd, 2) * 1.0 + .35 * tau)) + hug.ax * U * .02 * math.sin(tau * 5 + i); r = U * .0045 * (.4 + h1(sd, 4)) * math.sin(math.pi * tau); M.rib(np.array([p - hug.up * r * 1.8, p, p + hug.up * r * 1.8]), [np.array([.1, r * .8, .1]), np.array([-.4, r * .5, -.4])], 1.)
     back = stack(back, M.cel(('#8fb4ff', '#ffffff')))
     fr = thr(9, seed + 8, True)
-    if fr is not None and face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); fr = fr * np.clip((d - face[2]) / 14, 0, 1)[..., None]
-    li = bloom(back, .55, (4, 16, 60), (.3, .22, .2), '#b8d0ff', .55 * power); A.back, A.front, A.light = back, fr, li
+    if fr is not None and face is not None: x, y = grid(); d = np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2); fr = fr * xp_arr(np.clip((d - face[2]) / 14, 0, 1))[..., None]
+    li = bloom(back, .55, (4, 16, 60), (.3, .22, .2), '#b8d0ff', .55 * power); A.back, A.front, A.light = pub(back), pub(fr), pub(li)
     amp = np.exp(-dist / (U * .16)) * U * .011 * power; hx = nimg(H, W, U * .05, t * 1.1, seed + 4, 2, 4, 1., 1.8, oy=sc * 2.2)
     A.haze = lambda img: displace(img, amp * hx, amp * .55 * np.roll(hx, 97, 1)); return A
 
@@ -230,20 +233,43 @@ def lit(layer, kind='gold', power=1., f=0, seed=1, face=None, w=None, core=.5, t
     """figure layer with the aura's light on its edges: a hard angular band that breaks over the planes, a thin white inner band, a warm grade.
     dirs=(dx,dy) light mostly from that side (unit vector pointing to the light); face=(x,y,r) gets a thin rim only"""
     if power <= .02: return layer
-    P_ = pal(kind if kind != 'goldblue' else 'gold'); a = layer[..., 3]; q = 2; m = cv2.resize(a, (W // q, H // q), interpolation=cv2.INTER_AREA); b = (m > .5).astype(np.uint8)
+    P_ = pal(kind if kind != 'goldblue' else 'gold'); a = layer[..., 3]
+    import cupy as cp
+    if isinstance(a, cp.ndarray): a = cp.asnumpy(a)                 # cv2 feature prep is cpu-side; the rgb chain below still reads the resident layer
+    q = 2; m = cv2.resize(a, (W // q, H // q), interpolation=cv2.INTER_AREA); b = (m > .5).astype(np.uint8)
     if b.sum() < 30: return layer
     pad = cv2.copyMakeBorder(b, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=0); di = cv2.distanceTransform(pad, cv2.DIST_L2, 5)[2:-2, 2:-2] * q; g = cv2.GaussianBlur(di, (0, 0), 2.5); gx, gy = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3); n = np.sqrt(gx * gx + gy * gy) + 1e-6; nx, ny = -gx / n, -gy / n
     ys = np.nonzero(b.any(1))[0]; U = (ys[-1] - ys[0] + 1) * q; w = w or max(2.5, U * .012); nz = nimg(H // q, W // q, U * .10 / q, 0., seed + 3, 2, 2); nz = np.round(nz * 2.5) / 2.5 * .7 + nz * .3
     fac = np.ones_like(nx) * .75 if dirs is None else np.clip(nx * dirs[0] + ny * dirs[1] + .15, 0, 1); fac = np.clip(fac + .30 * ny * (dirs is None), .25, 1.2)
     if face is not None: x, y = grid(H // q, W // q); fac = fac * (1 - .62 * np.clip(1.15 - np.sqrt((x * q - face[0]) ** 2 + (y * q - face[1]) ** 2) / face[2], 0, 1))
     wr = w * min(power, 1.5) ** .5 * fac * np.clip(.85 + .75 * nz, .25, 1.8); R1 = np.clip((wr - di) / q + .5, 0, 1); R2 = np.clip((wr * .42 - di) / q + .5, 0, 1) * core * 2
-    up = lambda z: cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR); R1, R2 = up(R1)[..., None] * a[..., None], np.clip(up(R2), 0, 1)[..., None] * a[..., None]; o = layer.copy(); c = o[..., :3]; keep = 1.
-    if face is not None: x, y = grid(); keep = np.clip((np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2) / face[2] - .80) * 3.5, 0, 1)[..., None]; R1 = R1 * (.45 + .55 * keep); R2 = R2 * keep        # a face keeps its drawing: its planes, eyes and lines are never washed
+    keep = 1.
+    if face is not None: x, y = grid(); keep = np.clip((np.sqrt((x - face[0]) ** 2 + (y - face[1]) ** 2) / face[2] - .80) * 3.5, 0, 1)[..., None]        # a face keeps its drawing: its planes, eyes and lines are never washed
+    e = None
+    if line:
+        e = 1 - cv2.erode(a, np.ones((3, 3), np.uint8), iterations=max(1, int(round(line)))); e = np.clip(cv2.GaussianBlur(e, (0, 0), .7) * 1.15, 0, 1)
+    from . import gpu as _gpu
+    if _gpu.available():
+        import cupy as cp
+        la = cp.asarray(layer, cp.float32); a_g = la[..., 3:4]
+        R1g = _gpu.resize_linear(cp.asarray(R1.astype(f32)), W, H)[..., None] * a_g; R2g = cp.clip(_gpu.resize_linear(cp.asarray(R2.astype(f32)), W, H), 0, 1)[..., None] * a_g
+        if face is not None:
+            kg = cp.asarray(keep, cp.float32); R1g = R1g * (.45 + .55 * kg); R2g = R2g * kg
+        c = la[..., :3].copy()
+        if tint: lt = cp.asarray(C(P_['lit']), cp.float32); kg = cp.asarray(keep, cp.float32) if face is not None else 1.; c = c * (1 + (lt * 1.12 - 1) * tint * (.30 + .70 * kg))
+        lit1 = cp.asarray(C(P_['lit']), cp.float32); mp = min(1., power + .2)
+        c = c * (1 - R1g * .86 * mp) + lit1 * R1g * .86 * mp
+        if inner: c = c * (1 - R2g * .9) + cp.asarray(C(P_['lit2']), cp.float32) * R2g * .9
+        if line:
+            eg = (cp.asarray(e, cp.float32) * 1.0)[..., None] * a_g; c = c * (1 - eg * .92) + cp.asarray(C(P_['ink']), cp.float32) * eg * .92
+        o = la.copy(); o[..., :3] = c; return o.view(_gpu.GA)
+    up = lambda z: cv2.resize(z.astype(f32), (W, H), interpolation=cv2.INTER_LINEAR); R1, R2 = up(R1)[..., None] * a[..., None], np.clip(up(R2), 0, 1)[..., None] * a[..., None]; o = layer.copy(); c = o[..., :3]
+    if face is not None: R1 = R1 * (.45 + .55 * keep); R2 = R2 * keep
     if tint: lt = C(P_['lit']); c = c * (1 + (lt * 1.12 - 1) * tint * (.30 + .70 * keep))                                                            # multiplied grade: shadows stay shadows
     c = c * (1 - R1 * .86 * min(1., power + .2)) + C(P_['lit']) * R1 * .86 * min(1., power + .2)
     if inner: c = c * (1 - R2 * .9) + C(P_['lit2']) * R2 * .9
     if line:
-        e = 1 - cv2.erode(a, np.ones((3, 3), np.uint8), iterations=max(1, int(round(line)))); e = np.clip(cv2.GaussianBlur(e, (0, 0), .7) * 1.15, 0, 1)[..., None] * a[..., None]; c = c * (1 - e * .92) + C(P_['ink']) * e * .92
+        e = (e[..., None] * a[..., None]); c = c * (1 - e * .92) + C(P_['ink']) * e * .92
     o[..., :3] = c; return o
 
 
@@ -285,7 +311,7 @@ def pillar3(cam, f, P0=(0, 0, 0), R0=1.5, height=11., kind='gold', seed=1, power
     for i in range(int(70 * dens)):                           # slivers
         x = t * (1.2 + 1.2 * h1(seed, i, 51)) + h1(seed, i, 52); c = math.floor(x); tau = x - c; sd = int(seed * 59 + i * 5 + c) & 0xffffff; th = TAU * h1(sd, 1); ln = height * (.05 + .14 * h1(sd, 2)); z = np.maximum(.0, height * 1.1 * tau - ln * .3) + ln * lin(10); X = pts(th, z); X[:, :2] = P0[:2] + (X[:, :2] - P0[:2]) * (.55 + .5 * h1(sd, 3)); ribbon3(SF if cam.cam(X[4])[2] < zc else SB, X, R0 * (.012 + .03 * h1(sd, 4) ** 2), lwidths(10, 1., 1., LV[:1], .3), 1.)
     # solid mass behind the figure
-    zz = np.linspace(0, height * 1.15, 30); ctr, zd = cam.project(P0 + np.stack([0 * zz, 0 * zz, zz], -1)); hw = rad(zz) * cam.f / zd * (1 + .20 * noise(zz / R0 * .9 - t * speed / R0, 3., t, seed)) * np.minimum(1., pinch / flare + .25 + zz / R0 * .6); ok = zd > .3; ctr = ctr + np.stack([.14 * hw * noise(zz / R0 * .6 - t * speed * .8 / R0, 9., t, seed), 0 * hw], -1); M = Field(4); M.rib(ctr[ok], [hw[ok] * q * (1 + .12 * noise(zz[ok] / R0 * 1.6 - t * speed * 1.3 / R0, 5. + j, t, seed)) for j, q in enumerate((.74, .62, .44, .22))], 10.); M.D = np.minimum(M.D, (ctr[0, 1] + hw[0] * .10 - grid()[1])[None]); inner = Field(1); inner2 = Field(1)
+    zz = np.linspace(0, height * 1.15, 30); ctr, zd = cam.project(P0 + np.stack([0 * zz, 0 * zz, zz], -1)); hw = rad(zz) * cam.f / zd * (1 + .20 * noise(zz / R0 * .9 - t * speed / R0, 3., t, seed)) * np.minimum(1., pinch / flare + .25 + zz / R0 * .6); ok = zd > .3; ctr = ctr + np.stack([.14 * hw * noise(zz / R0 * .6 - t * speed * .8 / R0, 9., t, seed), 0 * hw], -1); M = Field(4); M.rib(ctr[ok], [hw[ok] * q * (1 + .12 * noise(zz[ok] / R0 * 1.6 - t * speed * 1.3 / R0, 5. + j, t, seed)) for j, q in enumerate((.74, .62, .44, .22))], 10.); M.D = np.minimum(M.D, xp_arr((ctr[0, 1] + hw[0] * .10 - grid()[1])[None])); inner = Field(1); inner2 = Field(1)
     for i in range(int(40 * dens)):
         x = t * (1.0 + .9 * h1(seed, i, 61)) + h1(seed, i, 62); c = math.floor(x); tau = x - c; ln = .10 + .22 * h1(seed, i, c, 63); q0 = tau * 1.2 - ln; qq = np.clip(q0 + ln * lin(12), 0, 1); o = (h1(seed, i, c, 64) * 2 - 1) * .62; Q = np.stack([np.interp(qq, zz / zz[-1], ctr[:, 0]) + o * np.interp(qq, zz / zz[-1], hw) * (.75 + .12 * np.sin(qq * 14 + i)), np.interp(qq, zz / zz[-1], ctr[:, 1])], -1); w_ = np.interp(qq, zz / zz[-1], hw) * (.015 + .07 * h1(seed, i, 65) ** 2) * np.sin(math.pi * lin(12)) ** .8; (inner if i % 2 else inner2).rib(Q, [w_ - .1], 2.); g = np.clip((ctr[0, 1] - grid()[1]) / max(1., ctr[0, 1] - ctr[-1, 1]), 0, 1) ** .9
     lw = lambda k: (k, 0, k * .55, 0); ink = (P_['ink'], None, P_['c'][0], None); bk = B.cel((P_['ink'], C2[0], C2[1], C2[2]), None, None, None, lw(1.8), (P_['deep'], None, P_['ink'], None), seed); ms = M.cel(P_['c'], C2, g, None, lw(2.0), ink, seed + 1); s1 = SB.cel((P_['c'][0],)); s1 *= M.mask(0)[..., None]; i1 = inner.cel((P_['c'][1],)); i1 *= M.mask(1)[..., None]; i2 = inner2.cel((P_['c'][3],)); i2 *= M.mask(0)[..., None]; inn = stack(bk, ms, i1, i2, s1)
