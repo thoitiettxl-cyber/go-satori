@@ -57,8 +57,8 @@ LOOP = dict(
 )
 
 # --- document_card vertical geometry --------------------------------------
-DOC = dict(x=96, y=430, w=888, h=1030, seal_dx=92, seal_dy=100,
-           big_dy=0.46, sub_dy=0.60, big_size=62, sub_size=26, footnote_inside=True)
+DOC = dict(x=96, y=470, w=888, h=920, seal_dx=92, seal_dy=100,
+           big_dy=0.44, sub_dy=0.58, big_size=62, sub_size=26, footnote_inside=True)
 
 # --- conv_db vertical geometry (framing 'wide' re-composed for 9:16) ------
 CONV = dict(
