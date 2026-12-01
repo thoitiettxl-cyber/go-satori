@@ -105,6 +105,11 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - Self-checks: `python -m db.gpu check`, `db.h3gpu check`, `db.kigpu check` all OK.
 - h5 (shot nhẹ, ít ki/hero): render.py h5 0:8 jobs2 CPU 39s → GPU 33s (1.18x, mostly finish+to8).
 
+### validation cuối (trước khi wrap phase này)
+- aura() gold trên test mask: cover xor 0, rgb diff max 9e-5. beam() gold với collars: xor 1px, rgb diff max 6e-5.
+- g7 f42 full chain: 99.92% identical, SSIM 0.999994 (1864px diff = hero3 boundary prim flips, documented).
+- h5/g3 stills từ unit 1-2 vẫn giữ parity.
+
 ### còn lại chưa làm (documented cho round tiếp theo)
 - Compositing glue residency: put/stack/add/bloom/displace + giữ ki layers trên VRAM tới khi composite — unrealized gain lớn nhất (cel compute 8.5x nhưng chỉ 1.3x sau download).
 - Sea._cast/Sea.draw (73% của c4 frame, 5 shots b3/c4/e4/g7/h5), sky_vol chain (nhiều sky shots).
