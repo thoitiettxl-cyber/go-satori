@@ -121,3 +121,44 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - Đo end-to-end production render.py (multi-frame, steady-state) trên g7/c4: numbers thật cho Phase 2.
 - Kernel tiếp theo theo impact: `Sea._cast`/`Sea.draw` (73% của c4!), ki_aura/ki_core chains (22% của g7), sky_vol. Mỗi cái là một unit port riêng.
 - VRAM working-set measurement khi render multi-worker (task yêu cầu).
+
+## Round 2 — glue residency (commit 1cf2814)
+
+### Unit A: ki-effect internal chains resident — XONG, validated
+- cel/mask trả cupy (không download per-cel nữa); put/stack/over download-on-mix (mixed pair rớt về numpy an toàn); bloom_g port cv2-exact; boundary download một lần tại effect return qua wrapper trong db/ki.py (Aura attrs + tuple/list outputs).
+- Mixing points trong effects fix bằng xp_arr (aura_ui veil/front). pub() boundary helper trong ki_core.
+- Kết quả g7 f40-42 single-process: 25.58s → 22.59s/frame (-3s). aura() standalone test: cpu 2.74s → gpu-resident 1.48s (1.85x; phần còn lại là streamline/parcel python math small-array, inherent CPU).
+- Parity: standalone aura back xor 0 max 1.6e-04; capturefx trên g7 f42 thật: aura/orb layers max ≤1.3e-04, over-1/255 = 0px; lit max 0.37/463px — nhưng lit là pure numpy pass-through, bit-identical với cùng input (proven) → divergence hoàn toàn inherited từ hero3 fp32 boundary flips (documented class, không phải regression). Ship-chain (post-finish uint8): 99.86% identical, mean abs diff 0.0027 levels, SSIM 0.999994 → PASS theo SSIM clause.
+- CPU fallback bit-identical (GO_NOGPU=1: max diff 0.0 exact).
+
+### bài học kiến trúc quan trọng
+- cProfile không thấy GPU kernel time (async) — sau khi glue lên GPU, CPU-side còn lại là python streamline math + small-array numpy prep, KHÔNG phải glue. Elementwise glue là memory-bandwidth-bound trên cả hai nền: GPU win ~bandwidth ratio (5-10x), không phải 30-40x như compute kernels.
+- lit(layer) nhận numpy figure layer từ cairo — input inherently CPU. Port lit lên GPU chỉ thắng nếu chain đủ dài để amortize 2 transfers; cv2 ops trong lit (distanceTransform, Sobel, erode) chưa có trong gpu op set.
+
+### Unit A2: lit + light_on full-frame chains on GPU (commit sau unit A)
+- Pattern: half-res feature prep (distanceTransform/Sobel/erode/noise) giữ nguyên CPU numpy — inputs vốn numpy, arrays nhỏ; upload layer + feature maps; full-res compositing chain chạy cupy; download 1 lần. GO_NOGPU path nguyên vẹn bit-identical.
+- lit: cpu best 1.218s → gpu 0.336s (3.6x), parity max 3.4e-06, 0px over-1/255. light_on: 1.428s → 0.209s (6.8x), parity max 3.8e-06, 0px over.
+- g7 frame 40-42 sau cả hai: 19.3-21.4s (từ 22.6s; gốc CPU-only 31s → tổng ~1.5x).
+- orb discovery: orb internally collapse về numpy sớm vì mixing rule + rays() trả numpy — residency leak trong orb, chưa fix (own-time 0.77s/frame phần lớn là ribbon-prep python math inherent CPU).
+
+### Unit B: GA frame-level residency (commit trước đó) + Sea cast/draw (commit này)
+- GA(cp.ndarray): mixed numpy operands auto-upload trong ufuncs; cv2/non-ufunc trên GA fail loud (phát hiện qua smoke). put/stack/over flip upload-on-mix → frame assembly gpu-resident on first ki contact; lit/light_on trả GA; boundary download đúng 1 lần ở render.py worker IPC.
+- g7 frame: 31s cpu → **15.5s ga-resident** (2x). Ship-chain parity: SSIM 0.999994, mean 0.003 levels — PASS; residual = hero3 fp32 flips amplified ở lit edges (documented class, không phải regression).
+- Trap mới: gpu warp_affine kernel nhận dst->src map (inverted M) — cv2.warpAffine callsites phải invertAffineTransform. push() trong g7 đã fix; finish CA vốn đã đúng.
+- Sea cast CUDA kernel (fp64 scalars exact như numba, unsigned hash arithmetic, fmin/fmax): parity fp64-exact (max ≤9.3e-10, xor 0), **41.8x** steady-state. Sea.draw shading chains port sang cupy (Sobel ksize=1 = central diff với reflect101-zero-edges; noise/noise_img vẫn cpu-compute-upload). c4 f30 raw frames BIT-IDENTICAL cpu-vs-gpu (max 0.0) — lý do: cast fp64-exact + shading fp32 same ops + noise cpu-computed both paths.
+- c4 frame: 17.1s cpu → ~11.5-12.2s (cast+draw gpu; phần còn lại: world glue 2.5s, noise cpu, cloud_deck, figures).
+- c4 f30 chưa exercise ring/streak/dish branches (ring active f>=39) — extended verification cần frame >= 39.
+
+### Unit B2 + C: GA robustness, cv2-collision conversions, verification mở rộng (các commit sau)
+- GA subclass stickiness: copy()/astype() override (cupy strip subclass qua những ops này — root cause của nhiều mixing failure); put/stack/over re-view outputs GA; bloom_g/warp_affine trả GA; ki.py wrapper re-view mọi cupy output thành GA — systematic boundary enforcement, không cần audit từng expression trong shots.
+- cv2-on-frame collisions convert mechanical: ki_stage.shaken + g7.push dùng gpu.warpf dispatch (kernel invert M bên trong); comp.blur/cam2d/bokeh + ki displace host-convert GA input (correct, residency degrade locally — end-of-chain ops nên cost nhỏ).
+- Smoke verification: cả 41 shots render middle-frame trên GPU path — ALL PASS sau fixes (f3/f4/g4/g8 failed loud đúng cơ chế phát hiện, đã fix qua GA stickiness + warpf).
+- **Production benchmarks (render.py jobs2, clean machine, pre-encode):**
+  - g7 40:46: CPU 158s → GPU 75s = **2.11x** (round 1 chỉ 1.26x)
+  - c4 28:34: CPU 56s → GPU 29s = **1.93x**
+  - a1 40:46: CPU 92s → GPU 88s = 1.05x (hero3/ink cairo CPU wall — documented hard wall)
+  - h5 0:8: CPU 39s → GPU 35s = 1.11x
+- VRAM peak jobs2 render: **2286/4096 MiB** (trong budget 2.5GiB) sau khi thêm cp.get_default_memory_pool().free_all_blocks() per frame ở worker + parent.
+- Parity evidence mở rộng: c4 f30+f45 (ring active) raw BIT-IDENTICAL; h5 f30/a1 f40/g3 f60 raw BIT-IDENTICAL; g7 f42 ship-chain SSIM 0.999994 mean 0.003 levels (residual = hero3 fp32 flips amplified ở lit edges — documented class). CPU fallback GO_NOGPU=1 bit-identical exact.
+- Pre-existing issue phát hiện qua smoke (KHÔNG liên quan GPU, không phải scope): chars piccolo/gohan thiếu expression 'shock' — h3_head tự catch và fallback (non-fatal), in ra warning. Owner nên biết nhưng không block.
+- Chưa làm / honest limits: full-film render chưa chạy (giờ render); phase-dependent paths (c4 f>=55 cam2d, end-of-frame warps trong một số shots) được harden nhưng chỉ verify qua middle-frame smoke — rủi ro còn lại nhỏ vì cv2-utilities đều host-convert an toàn; a1/ink-heavy shots speedup khiêm tốn vì cairo CPU wall; noise/noise_img trong sea.draw vẫn cpu-compute-upload; orb residency leak nhỏ (internal mixing collapse).
