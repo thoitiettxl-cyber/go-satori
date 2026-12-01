@@ -65,13 +65,23 @@ Lưu ý trung thực cho kỳ vọng end-to-end: comp core chỉ là ~8–12% t�
 ## Phase 1 — đang làm
 
 Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
-1. `db/gpuimg.py`: cupy ops + `FinishGpu` + `to8` vào repo; runtime detect (cupy + device) với fallback CPU; env opt-out.
-2. Tích hợp trong `db/comp.py` `finish`/`to8` (signature giữ nguyên, shot code không đổi); parity test trên nhiều shot.
-3. Đo end-to-end per-shot (g3, c4, h5); quyết định kernel tiếp theo theo impact: `h3_sdf.march` > `Sea._cast`/`draw` > ki_aura chains > sky_vol.
+1. ~~`db/gpu.py`: cupy ops + finish + to8; runtime detect với fallback CPU; env opt-out GO_NOGPU~~ — XONG (commit unit 1)
+2. ~~Tích hợp `db/comp.py` finish/to8 + `tools/render.py`~~ — XONG
+3. Đo end-to-end per-shot (g3, c4); quyết định kernel tiếp theo theo impact: `h3_sdf.march` > `Sea._cast`/`draw` > ki_aura chains > sky_vol.
+
+### Unit 1 đã xong (commit sắp tới): compositing core finish+to8 trên GPU
+
+- `db/gpu.py`: cv2-exact ops (gaussian/resize/warpAffine, validate max 1.2e-4), finish+to8 GPU, `python -m db.gpu check|bench`.
+- `db/comp.py`: `finish`/`to8` dispatch GPU nếu `gpu.available()` else CPU exact; CPU path nguyên vẹn (`finish_cpu`, `_to8_cpu`).
+- `tools/render.py`: GPU thì workers trả raw float frame, parent finish+to8 trên 1 CUDA context duy nhất (loại bỏ per-worker CUDA init 3.6s + compile 2.7s; GPU work ẩn sau CPU render); không GPU thì worker finish CPU như cũ.
+- `pyproject.toml`: optional extra `gpu = ["cupy-cuda12x[ctk]"]` (không bắt buộc; macOS không ảnh hưởng); uv.lock regenerated.
+- Parity evidence: ops ≤1.2e-4; h5 f30 finish max 9.3e-5 / chain 85px@1level; g3 f40 max 5.9e-5 / chain 19px@1level; 0 px nào lệch >1 level. CPU fallback bit-identical (tested: dispatcher == finish_cpu khi GO_NOGPU).
+- Bench in-repo: cpu finish 1004ms vs gpu finish drop-in 54ms (19x); render.py h5 0:8 jobs2: CPU 39s → GPU 33s (h5 frame cost dominantly letters_brush CPU, finish chỉ là 1 phần).
+- IPC cost float32 frame 71ms/roundtrip (vs uint8 14ms) — lý do chọn parent-side chain: GPU chain ~37ms ẩn hoàn toàn sau CPU render của workers.
 
 ### đang dở
-- (vừa xong Phase 0) chuẩn bị commit + draft PR, sau đó unit 1.
+- Vừa xong unit 1, chưa commit. Tiếp: benchmark end-to-end c4/g3, rồi port `h3_sdf.march` (16% frame cost của fight shots, 16/41 shots dùng hero3).
 
 ### bước tiếp theo
-- Commit PROGRESS.md, push, mở draft PR.
-- Port `db/gpuimg.py` vào repo + tích hợp comp.finish/to8 + test parity + benchmark end-to-end một shot.
+- Commit unit 1 + docs. Port h3_sdf march/cast sang CUDA (kernel self-contained, numba reference để so parity).
+- Sau đó đo end-to-end g7/c4 và quyết định tiếp.

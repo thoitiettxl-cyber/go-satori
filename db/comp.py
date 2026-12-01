@@ -203,8 +203,8 @@ def lerp_keys(f, keys, e=ease):
 _vig2 = {}
 
 
-def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
-           grade=None, soft=.16, sat=1.0):
+def finish_cpu(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
+               grade=None, soft=.16, sat=1.0):
     """TV-anime compositing finish: soft diffusion (pro-mist), thresholded bloom, corner chromatic split, vignette, shoulder, grain.
     grade = (shadow_hex, mid_gain_rgb, high_hex, amt) gentle split tone.  img float RGB, may exceed 1."""
     img = np.maximum(img.astype(f32), 0); h, w = img.shape[:2]
@@ -237,3 +237,29 @@ def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, v
     env = np.clip(1.1 - .9 * lum(img) ** 1.4, .18, 1.1)
     img = img + (n[oy:oy + h, ox:ox + w] * env * grain)[..., None]
     return np.clip(img, 0, 1)
+
+
+# ------------------------------------------------------------- GPU dispatch (CUDA optional; CPU fallback identical)
+def _use_gpu():
+    from . import gpu
+    return gpu.available()
+
+
+def finish(img, f=0, bloom=.30, bloom_thr=.78, halation='#ffd9c8', grain=.013, vig=.16, lift=.012, ca=.9, shoulder=True,
+           grade=None, soft=.16, sat=1.0):
+    """the live finish: computed on the CUDA GPU when one is usable (db/gpu.py), else the CPU path.  Same result either way."""
+    if _use_gpu():
+        from . import gpu
+        return gpu.finish(img, f, bloom=bloom, bloom_thr=bloom_thr, halation=halation, grain=grain, vig=vig, lift=lift, ca=ca, shoulder=shoulder, grade=grade, soft=soft, sat=sat)
+    return finish_cpu(img, f, bloom, bloom_thr, halation, grain, vig, lift, ca, shoulder, grade, soft, sat)
+
+
+_to8_cpu = to8
+
+
+def to8(img, f=0):
+    """uint8 dithered conversion: GPU when usable, else CPU.  Same dither stream, same output either way."""
+    if _use_gpu():
+        from . import gpu
+        return gpu.to8(img, f)
+    return _to8_cpu(img, f)

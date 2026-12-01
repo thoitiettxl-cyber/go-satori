@@ -13,5 +13,8 @@ dependencies = [
     "soundfile",
 ]
 
+[project.optional-dependencies]
+gpu = ["cupy-cuda12x[ctk]"]
+
 [tool.uv]
 package = false

@@ -20,6 +20,8 @@ micromamba create -y -p .mm/env -c conda-forge python=3.12 numpy opencv pycairo 
 
 uv project (any OS, used by `.agents/skills/`): `uv sync` creates `.venv` from `pyproject.toml` / `uv.lock` (the same packages), then run every tool as `uv run python tools/<tool>.py ...`. Exit 0, about 10 s on a warm cache. ffmpeg and ffprobe come from `PATH`. Only verified on Windows: pycairo publishes Windows wheels only, so on macOS/Linux `uv sync` builds it from source and needs the Cairo headers plus a compiler (`brew install cairo pkg-config`, or `apt install libcairo2-dev pkg-config python3-dev build-essential`) [?]. The micromamba line above avoids that.
 
+Optional CUDA acceleration (never required; the CPU fallback is bit-identical to rendering without it): `uv sync --extra gpu` or `uv pip install cupy-cuda12x[ctk]`. Needs an NVIDIA GPU with a CUDA-12 driver; verified on RTX 3050 Laptop, driver 555.97 (`db/gpu.py`, numba.cuda does not work on Windows pip numba, CuPy is the only CUDA path). No CUDA on macOS — the extra is optional so plain `uv sync` is unaffected.
+
 Windows, used for the runs in these docs (writes only inside the git-ignored `.mm/`; ffmpeg and ffprobe must be on `PATH`):
 
 ```bash
@@ -56,6 +58,7 @@ Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT
 | `FORCE` | `tools/film.py:35` | assemble even if shots are missing or short |
 | `NUMBA_NUM_THREADS` | `tools/render.py:4` (default 2 per worker) | numba threads per render worker |
 | `GO_NOFIG` | `db/storm.py:11` | disable the `shots/<id>_fig.py` hook layers (frames come out without those figures) |
+| `GO_NOGPU` | `db/gpu.py:31` | force the CPU path even when a CUDA GPU is usable (otherwise comp.finish/to8 and `tools/render.py` use the GPU automatically) |
 | `BD_FAST` | `shots/d2.py:12`, `shots/g1.py:11` | cheap draft backdrops in d2 and g1; not the final look |
 | `VOUT` | `audio/voice.mjs:88,90`, `audio/voice_cut.mjs:4` | output folder for voice stems (needs a trailing `/` in `voice.mjs`); also skips `out/vocal_dry.wav` |
 | `VL` | `audio/voice.mjs:20,44,46` | comma list of score line ids to sing (others silent) |
