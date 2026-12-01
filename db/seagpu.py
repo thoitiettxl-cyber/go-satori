@@ -118,6 +118,46 @@ __global__ void sea_cast(int h, int w, double f, double cx, double hy, double ex
     }
 }
 }
+// ---- phys_core value noise (hash3 -1..1, quintic x/y, smooth z), fp64-exact ----
+__device__ double hash3p(long long x, long long y, long long z) {
+    unsigned int n = (unsigned int)((unsigned long long)(x * 374761393ll + y * 668265263ll + z * 1440662683ll) & 0xffffffffull);
+    n = (unsigned int)(((unsigned long long)(n ^ (n >> 13)) * 1274126177ull) & 0xffffffffull);
+    return (double)((n ^ (n >> 16)) & 0xffffu) / 32767.5 - 1.0;
+}
+
+__device__ double vn3p(double x, double y, double z) {
+    long long ix = (long long)floor(x), iy = (long long)floor(y), iz = (long long)floor(z);
+    double fx = x - ix, fy = y - iy, fz = z - iz;
+    fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10); fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10); fz = fz * fz * (3 - 2 * fz);
+    double s = 0.0;
+    for (int c = 0; c < 2; c++) {
+        double a = hash3p(ix, iy, iz + c), b = hash3p(ix + 1, iy, iz + c), d = hash3p(ix, iy + 1, iz + c), e = hash3p(ix + 1, iy + 1, iz + c);
+        double q = (a + (b - a) * fx) * (1 - fy) + (d + (e - d) * fx) * fy;
+        s += q * (c ? fz : 1 - fz);
+    }
+    return s;
+}
+
+extern "C" __global__ void vn3ak(const double* x, const double* y, const double* z, double* out, long long n) {
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= n) return;
+    out[t] = vn3p(x[t], y[t], z[t]);
+}
+
+extern "C" __global__ void nimgpk(float* out, int hh, int ww, double sx, double sy, double ox, double oy, double z, int octs) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int j = blockIdx.y * blockDim.y + threadIdx.y;
+    if (i >= ww || j >= hh) return;
+    double v = 0., a = 1., px = i * sx + ox, py = j * sy + oy;
+    for (int o = 0; o < octs; o++) {
+        v += a * vn3p(px, py, z + o * 17.3);
+        a *= .5;
+        double q = (px * .8 - py * .6) * 2.03 + 3.1;
+        py = (px * .6 + py * .8) * 2.03 + 1.7;
+        px = q;
+    }
+    out[(long long)j * ww + i] = (float)v;
+}
 """
 
 _mod = {}
@@ -149,6 +189,37 @@ def cast(h, w, f, cx, hy, ex, ey, ez, fx, fy, t, W_, ring, dish, zn, zf):
 
 
 # ------------------------------------------------------------ shading chain (mirror of Sea.draw's numpy, device-resident)
+def noise_g(x, y, z=0., seed=0):
+    """phys_core.noise on the GPU, device arrays in fp64 out fp64: exact same lattice math as the numba _vn3a"""
+    import cupy as cp
+    if not isinstance(x, cp.ndarray): x = cp.asarray(x)
+    if not isinstance(y, cp.ndarray): y = cp.asarray(y)
+    zz = z + seed * 37.17
+    if not isinstance(zz, cp.ndarray): zz = cp.asarray(zz)
+    xg, yg, zg = cp.broadcast_arrays(x.astype(cp.float64), y.astype(cp.float64), zz.astype(cp.float64) if zz.ndim else cp.float64(zz) + x.astype(cp.float64) * 0)
+    xf, yf, zf = [cp.ascontiguousarray(a.ravel()) for a in (xg, yg, zg)]
+    out = cp.empty(xf.size, cp.float64)
+    n = xf.size
+    fn = _module().get_function('vn3ak')
+    fn(((n + 255) // 256, 1, 1), (256, 1, 1), (xf, yf, zf, out, np.int64(n)))
+    return out.reshape(xg.shape)
+
+
+def noise_img_g(h, w, scale, z=0., seed=0, octs=3, q=4, aniso=1., ox=0., oy=0.):
+    """phys_core.noise_img on the GPU, device-resident result: small fbm lattice then the cv2-exact linear upscale"""
+    import cupy as cp
+    from . import gpu
+    hh, ww = h // q + 2, w // q + 2
+    o = cp.empty((hh, ww), cp.float32)
+    sx = q / (scale * aniso); sy = q / scale
+    fn = _module().get_function('nimgpk')
+    bx = 16
+    fn(((ww + bx - 1) // bx, (hh + bx - 1) // bx), (bx, bx),
+       (o, np.int32(hh), np.int32(ww), np.float64(sx), np.float64(sy), np.float64(ox / (scale * aniso)), np.float64(oy / scale), np.float64(float(z) + seed * 37.17), np.int32(octs)))
+    big = gpu.resize_linear(o, ww * q, hh * q)
+    return big[:h, :w]
+
+
 def sob1x(v):
     """cv2.Sobel(v, CV_32F, 1, 0, ksize=1): central difference, reflect101 edges (which make the border rows exactly 0)"""
     import cupy as cp
@@ -166,11 +237,11 @@ def sob1y(v):
 
 def draw_g(cam, t, D, Z, GX, GY, AM, pal, light=(0, 1., .25), ring=None, dish=None, road=1., road_w=.10, road_col=None, fog=None, foam=.0, h=None, w=None, sky=.5, lit_bias=0., sss=None, crest=None, light2=None, streak=None):
     """Sea.draw's shading on the GPU, inputs already device-resident from cast(); returns (col GA (h,w,3), mask GA (h,w), buf of cupy fields).
-    noise fields are still cpu-computed and uploaded (small); everything else mirrors the numpy chain operation for operation."""
+    noise fields are generated on-device too (noise_g / noise_img_g, fp64 lattice-exact); everything mirrors the numpy chain operation for operation."""
     import cupy as cp
     from .gpu import GA
     from .ki_core import C
-    from .phys_core import noise, noise_img, unit
+    from .phys_core import unit
     h, w = D.shape
     eye = [float(q) for q in cam.eye]
     fw = cam.R[2]; nrm = float(np.hypot(fw[0], fw[1])); fx, fy = fw[0] / nrm, fw[1] / nrm; rx, ry = fy, -fx
@@ -202,7 +273,7 @@ def draw_g(cam, t, D, Z, GX, GY, AM, pal, light=(0, 1., .25), ring=None, dish=No
         k = (1 - cp.exp(-cp.maximum(0, D - fog[1]) * fog[2]))[..., None]; col = col * (1 - k) + Cc(fog[0]) * k
     if road > 0:
         sp = spec.astype(cp.float32); gr = cp.abs(sob1x(sp)) + cp.abs(sob1y(sp)); rc = Cc(road_col or pal['foam'])
-        br = cp.asarray(noise_img(h, w, 9., t * 1.3, 8, 2, 2, 7.), cp.float32) * .5
+        br = noise_img_g(h, w, 9., t * 1.3, 8, 2, 2, 7.).astype(cp.float32) * .5
         for th, cc, al in ((1 - road_w * .24, pal['lit'], .85), (1 - road_w * .10, rc, 1.)):
             v = sp + br * road_w * .05 * cp.clip(D / 60, .15, 1.6); g = cp.clip((v - th) / cp.clip(gr, .0006, .03) / .8 + .5, 0, 1) * road * al
             col = col + (Cc(cc) * (1.1 if al == 1. else 1.) - col) * g[..., None]
@@ -210,7 +281,7 @@ def draw_g(cam, t, D, Z, GX, GY, AM, pal, light=(0, 1., .25), ring=None, dish=No
         L2 = unit(light2['dir']); gx, gy, gz = L2[0] - vx, L2[1] - vy, L2[2] - vz
         sp2 = ((nx * gx + ny * gy + nz * gz) / cp.sqrt(gx * gx + gy * gy + gz * gz)).astype(cp.float32)
         gr = cp.abs(sob1x(sp2)) + cp.abs(sob1y(sp2))
-        br = cp.asarray(noise_img(h, w, 9., t * 1.3 + 3, 9, 2, 2, 7.), cp.float32) * .5
+        br = noise_img_g(h, w, 9., t * 1.3 + 3, 9, 2, 2, 7.).astype(cp.float32) * .5
         for th, cc, al in ((1 - light2['width'] * .24, light2['skin'], .85), (1 - light2['width'] * .10, light2['col'], 1.)):
             g = cp.clip((sp2 + br * light2['width'] * .05 * cp.clip(D / 60, .15, 1.6) - th) / cp.clip(gr, .0006, .03) / .8 + .5, 0, 1) * light2['road'] * al
             col = col + (Cc(cc) - col) * g[..., None]
@@ -218,16 +289,16 @@ def draw_g(cam, t, D, Z, GX, GY, AM, pal, light=(0, 1., .25), ring=None, dish=No
     if ring is not None and ring[3] > 0 and streak is not None:
         Xr = X - ring[0]; Yr = Y - ring[1]; dr = cp.sqrt(Xr * Xr + Yr * Yr) + 1e-6; Sg = dr - ring[2]
         an = cp.arctan2(Yr, Xr); kk = cp.exp(-cp.maximum(Sg, 0) / max(streak[1], 1e-3)) * (Sg > -2)
-        ns = cp.asarray(noise(cp.asnumpy(an) * streak[2], cp.asnumpy(cp.log(cp.maximum(D, 1.))) * 1.2 - t * 5., 2.).astype(f32), cp.float32) * .6 + cp.asarray(noise(cp.asnumpy(an) * streak[2] * 3.1, cp.asnumpy(cp.log(cp.maximum(D, 1.))) * 2. - t * 8., 5.).astype(f32), cp.float32) * .4
+        ld = cp.log(cp.maximum(D, 1.))
+        ns = noise_g(an * streak[2], ld * 1.2 - t * 5., 2.).astype(cp.float32) * .6 + noise_g(an * streak[2] * 3.1, ld * 2. - t * 8., 5.).astype(cp.float32) * .4
         for q, cc in ((.10, pal['lit']), (.34, pal['shade']), (.62, pal['foam']), (.86, pal['white'])):
             col = col + (Cc(cc) - col) * (cp.clip((kk + .34 * ns * (kk > .02) - q) / .03 + .5, 0, 1) * m)[..., None]
     if dish is not None and dish[3] > 0:
         Xd = X - dish[0]; Yd = Y - dish[1]; rd = cp.sqrt(Xd * Xd + Yd * Yd) / dish[2]
         an = cp.arctan2(Yd, Xd)
-        ans = noise(np.cos(cp.asnumpy(an[::2, ::2])) * 16, np.sin(cp.asnumpy(an[::2, ::2])) * 16, cp.asnumpy(rd[::2, ::2]) * 2.2 - t * 3.).astype(f32)
-        ns = cp.asarray(ans, cp.float32)
-        import cv2
-        ns = cp.asarray(cv2.resize(cp.asnumpy(ns), (w, h), interpolation=cv2.INTER_LINEAR), cp.float32)
+        ans = noise_g(cp.cos(an[::2, ::2]) * 16, cp.sin(an[::2, ::2]) * 16, rd[::2, ::2] * 2.2 - t * 3.).astype(cp.float32)
+        from . import gpu as _gpu
+        ns = _gpu.resize_linear(cp.ascontiguousarray(ans, cp.float32), w, h)
         kk = cp.clip((ns - .22 - .5 * cp.clip(.35 - rd, 0, 1)) / .05, 0, 1) * (rd < 1.04) * m
         col = col * (1 - kk[..., None] * .85) + Cc(pal['lit']) * kk[..., None] * .85
         kk = cp.clip((ns - .46) / .05, 0, 1) * (rd < 1.02) * (rd > .3) * m
@@ -236,7 +307,7 @@ def draw_g(cam, t, D, Z, GX, GY, AM, pal, light=(0, 1., .25), ring=None, dish=No
         col = col * (1 - kk[..., None]) + Cc(pal['white']) * kk[..., None]
     if crest is not None:
         kk = cp.clip((Z - crest) / .06 + .5, 0, 1) * (cp.clip(GX * 0 + 1, 0, 1))
-        n = cp.asarray(noise_img(h, w, 22, t * .8, 5, 2, 2, 3.), cp.float32)
+        n = noise_img_g(h, w, 22, t * .8, 5, 2, 2, 3.).astype(cp.float32)
         kk = kk * cp.clip(n * 6 + .5, 0, 1)
         col = col * (1 - kk[..., None]) + Cc(pal['foam']) * kk[..., None]
     buf = dict(D=D, Z=Z, X=X, Y=Y, GX=GX, GY=GY, AM=AM, away=s1, spec=spec)
