@@ -87,7 +87,7 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - **End-to-end figure draw bit-identical** (punch_hit + guard, 9k-114k alpha px, max diff 0.000): downstream contour/median/threshold quantization hấp thụ hết nhiễu fp32-vs-fp64. Figure draw warm: CPU 6.4-6.8s → GPU 3.4-3.8s (~1.8x) — march gần như biến mất, còn lại ink/paint/contour CPU.
 - **End-to-end shot g7 f42 full chain: 99.93% px identical, 0.03% px lệch >1 level (max 66 tại edge-pixel contour flip), SSIM 0.999994** — đạt tolerance theo tiêu chí SSIM ≥ 0.999. Max-diff vượt 1/255 ở 1864/6.2M px: nguyên nhân fp32 marching lật prim thắng ở boundary pixels (float noise, cùng loại với fastmath noise của CPU path), document đây.
 
-### Unit 3 đã xong: ki level-field engine (rib/smax/cel/nimg) trên GPU với field residency
+### Unit 3 đã xong (commit 667eb14): ki level-field engine (rib/smax/cel/nimg) trên GPU với field residency
 
 - `db/kigpu.py`: CUDA port của `_rib` (restructure per-pixel gather thay per-segment splat — max là associative nhưng per-segment ROI clamp trong numba hoá ra là SEMANTIC chứ không phải perf: negative-width tips rely on it, phải replicate exact), `_smax`, `_cel` (tone cut + ink pen line), `_nimg` (noise fp64 vì lattice positions cần exact). Field D ở lại trên VRAM suốt đời Field (33MB/field full-frame) — chỉ ribbon inputs nhỏ upload, RGBA layer download cuối cùng.
 - `db/ki_core.py`: Field dispatch GPU/CPU trong rib/sdf/cel/mask; `xp_arr()` helper cho direct-D manipulation; `smax_d` dispatch. ki_aura 4 lines + ki_beam 2 lines patch tối thiểu.
@@ -97,8 +97,20 @@ Plan (mỗi unit commit riêng, CPU fallback nguyên vẹn):
 - Parity: aura() end-to-end trên test mask: cover exact equal, xor 0, rgb diff max 9e-5. g7 f42 full chain: 99.92% identical, SSIM 0.999994 — không degrade so với unit 2.
 - Speed đo được: rib batch 17.6x, cel compute 8.5x (nhưng chỉ 1.3x nếu tính download — transfers dominate, compositing glue residency là việc tiếp theo nếu cần), nimg 3.6x. Frame g7 cold-process 29.1→26.3s.
 
-### đang dở
-- Commit unit 3. Còn optimization đã biết: cel output download cost — cần compositing glue (put/stack/bloom) trên GPU mới realize hết gain; march/cast roundtrip tương tự.
+### Phase 2 measurements (g7, shot nặng nhất đo được, RTX 3050 laptop)
+
+- Production render.py g7 range 40:46 --jobs 2: **CPU 137s → GPU 109s = 1.26x** (6 frames mỗi run). Single-frame cold: 30.9 → 26.3s.
+- VRAM peak trong lúc 2-worker render: **2135/4096 MiB** — trong budget, không bao giờ chạm 4GB. GPU utilization thấp (~4-10%) vì CPU glue vẫn chiếm đa số wall-time — Amdahl rõ rệt.
+- Phân tích honest: g7 frame ~31s gồm march/cast (đã GPU) + ki raster (đã GPU) + finish (đã GPU) còn lại ~20s numpy glue/cairo/phys CPU. Speedup tiếp theo phải đến từ compositing glue residency (put/stack/bloom/displace trên GPU, layers không roundtrip) — đó là project lớn hơn hẳn kernel port.
+- Self-checks: `python -m db.gpu check`, `db.h3gpu check`, `db.kigpu check` all OK.
+- h5 (shot nhẹ, ít ki/hero): render.py h5 0:8 jobs2 CPU 39s → GPU 33s (1.18x, mostly finish+to8).
+
+### còn lại chưa làm (documented cho round tiếp theo)
+- Compositing glue residency: put/stack/add/bloom/displace + giữ ki layers trên VRAM tới khi composite — unrealized gain lớn nhất (cel compute 8.5x nhưng chỉ 1.3x sau download).
+- Sea._cast/Sea.draw (73% của c4 frame, 5 shots b3/c4/e4/g7/h5), sky_vol chain (nhiều sky shots).
+- march→cast roundtrip nhỏ (~15-25ms/figure).
+- ink/cairo rasterization là hard wall: CPU rasterizer, không port được bằng CUDA kernels đơn giản.
+- Chưa đo shots khác ngoài g7/h5 ở production scale; a1/c4 chưa chạy end-to-end benchmark.
 
 ### bước tiếp theo
 - Đo end-to-end production render.py (multi-frame, steady-state) trên g7/c4: numbers thật cho Phase 2.

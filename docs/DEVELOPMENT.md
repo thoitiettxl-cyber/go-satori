@@ -53,6 +53,17 @@ Re-runs after the portability fix, without `.mm/env/bin/`, `PYTHONUTF8` or `VOUT
 
 ## Environment variables
 
+### CUDA kernel-argument dtype rules (hard-won, applies to every new kernel)
+
+Two silent-corruption traps cost hours; both are now guarded in `db/kigpu.py`/`db/h3gpu.py`:
+1. **Scalar kernel arguments must be wrapped explicitly** (`np.int32(v)` / `np.float32(v)`).  Raw Python ints/floats are
+   converted by cupy with its own type inference and can misalign every parameter that follows, producing deterministic
+   garbage with no error raised.  Arrays are fine; scalars are not.
+2. **float64 upcast kills fp32 kernels.**  cupy type promotion (`np.minimum(cp_f32, cp_f64)` etc.) silently upcasts a
+   resident array to float64; the fp32 kernel then misreads every byte.  CPU numba never notices because it recompiles
+   per dtype.  `xp_arr()` in `db/ki_core.py` forces float32 for exactly this reason; `db/kigpu._f32d` hard-asserts.
+
+
 | Name | Read at | Meaning |
 |---|---|---|
 | `FORCE` | `tools/film.py:35` | assemble even if shots are missing or short |
