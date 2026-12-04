@@ -195,7 +195,7 @@ def _vdataviz(cv, chart, x, y, w, h, accent):
     ink = (0.20, 0.19, 0.17)
     mute = (0.55, 0.53, 0.46)
     x0, x1 = x + 104, x + w - 104
-    zy = y + h * 0.68
+    zy = y + h * layout.DOC.get('chart_dy', 0.68)
     if kind == 'rate_marker':
         lo, hi = 3.0, 8.0
         cv.pen([(x0, zy), (x1, zy)], 7, mute)
@@ -218,14 +218,16 @@ def _vdataviz(cv, chart, x, y, w, h, accent):
     elif kind == 'price_gap':
         newp = float(chart.get('new_price', 393.3))
         oldp = float(chart.get('old_price', 432.9))
-        base = zy + 112
-        scale = 260.0 / max(newp, oldp)
+        base = zy + 130
+        # Keep the bars below both the subtitle zone and the price-value label:
+        # tall bars otherwise rise back into the explanatory text/values.
+        scale = 150.0 / max(newp, oldp)
         for cx, val, lab, col in ((x0 + 170, newp, 'NEW', accent),
                                   (x1 - 170, oldp, 'EXISTING', (0.55, 0.28, 0.18))):
             bh = val * scale
             cv.shape(rrect(cx - 80, base - bh, 160, bh, 8), col, lw=2.0, op=0.90)
             font.draw_text(cv, lab, cx, base + 44, 24, C(ink), style='print', align='c')
-        font.draw_text(cv, chart.get('label', ''), (x0 + x1) / 2, zy - 44,
+        font.draw_text(cv, chart.get('label', ''), (x0 + x1) / 2, zy - 64,
                        22, C(ink), style='print', align='c')
     elif kind == 'teaser_timeline':
         vals = [float(chart.get('year1', 4.25)), float(chart.get('year2', 5.25)),
@@ -263,13 +265,13 @@ def vdocument_card(cv, sh, lf):
     ts = _fit_text_size(title, 36, w - 250)
     font.draw_text(cv, title, x + 165, y + 107, ts, C((0.15, 0.13, 0.11)), style='print', align='l')
     lines = v.get('doc_lines') or []
-    yy = y + 190
+    yy = y + 168
     for line in lines[:5]:
         ss, wrapped = _fit_wrapped_text(line, 24, w - 150, max_lines=2, min_size=17)
         for part in wrapped:
             font.draw_text(cv, part, x + w / 2, yy, ss, C((0.24, 0.22, 0.18)), style='print', align='c')
-            yy += 37
-        yy += 10
+            yy += 30
+        yy += 7
     if v.get('big'):
         bsz = _fit_text_size(v['big'], D['big_size'], w - 120)
         font.draw_text(cv, v['big'], x + w / 2, y + h * D['big_dy'], bsz, C(v.get('accent', (0.8, 0.12, 0.1))),
