@@ -330,6 +330,10 @@ def vconv_db(cv, sh, lf):
     SP.draw_robot(cv, C0['bip']['x'], C0['bip']['y'], sc=C0['bip']['sc'], lf=lf, seed=5,
                   pose='stand', ticker=sh.get('ticker'), talk=talk_bip,
                   env_level=lvl if talk_bip else None)
+    # housing opens on conv_db (unlike the aicirc pilot, whose first shot was
+    # circular_loop), so the hook overlay must be composited here as well.
+    # It remains hard-gated to frames [0,60) of the first selected shot.
+    _hook_overlay(cv, sh, lf)
 
 
 # ---------------------------------------------------------------------------
