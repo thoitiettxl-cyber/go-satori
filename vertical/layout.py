@@ -108,7 +108,7 @@ SELECTION = dict(
     shot_ids=['h001', 'h002', 'h003', 'h004', 'h005', 'h006',
               'h007', 'h008', 'h009', 'h010', 'h011', 'h012',
               'h013', 'h014', 'h015', 'h016', 'h017', 'h018'],
-    start_frame=0, end_frame_exclusive=1764, fps=30,
+    start_frame=0, end_frame_exclusive=1752, fps=30,
 )
 
 
