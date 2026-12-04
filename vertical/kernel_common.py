@@ -6,10 +6,10 @@ must never execute on the local Debian/Android host.  Both vertical kernels
 vertical.probe / vertical.assemble.
 
 Inputs discovered under /kaggle/input (or --input-dir for Colab):
-  pb-codepack-aicirc.bin     legacy frozen engine tar.gz (hash-locked input)
-  aicirc_voicepack.bin       voice wavs tar.gz (renamed so Kaggle doesn't expand)
-  timeline_aicirc.json       locked long-form timeline
-  soundtrack_aicirc.wav      mastered long-form soundtrack (we cut [0,1176) exactly)
+  pb-codepack-housing.bin     frozen engine+episode tar.gz (hash-locked input)
+  housing_voicepack.bin      voice wavs tar.gz (renamed so Kaggle doesn't expand)
+  timeline_housing.json      measured locked Short timeline
+  soundtrack_housing.wav     mastered Short soundtrack (cut exactly to timeline frames)
   vertical_pack.tar.gz       THIS package, the owned vertical layer
 Expected sha256 for every input is pinned in the kernel config json that
 travels next to the kernel script — mismatch refuses before any media work.
@@ -83,12 +83,12 @@ def setup_tree(inputs):
     Layout after setup:
       /tmp/pbroot/pb, aicirc, tctq, db, dbym, tools_pb ...   (frozen legacy)
       /tmp/pbroot/vertical/                                   (owned vertical)
-      /tmp/pbroot/pb/build/voice_aicirc/                      (voice wavs+manifest)
-      /tmp/pbroot/pb/build/timeline_aicirc.json               (locked timeline)
+      /tmp/pbroot/housing/build/voice_housing/                 (voice wavs+manifest)
+      /tmp/pbroot/housing/build/timeline_housing.json            (locked timeline)
     """
     extract_tar(inputs['codepack']['path'], PBROOT)
     names = sorted(os.listdir(PBROOT))
-    if not {'aicirc', 'tctq', 'pb', 'db', 'dbym', 'tools_pb', 'SCRIPT_AICIRC.md'} <= set(names):
+    if not {'housing', 'aicirc', 'tctq', 'pb', 'db', 'dbym', 'tools_pb', 'aipower'} <= set(names):
         raise SystemExit('[vgate] bad codepack contents: ' + repr(names))
     # vertical pack overlays the SAME root so `import vertical` works with pb
     with tarfile.open(inputs['vertical_pack']['path']) as tf:
@@ -99,10 +99,10 @@ def setup_tree(inputs):
     if not os.path.isdir(os.path.join(PBROOT, 'vertical')):
         raise SystemExit('[vgate] vertical pack did not extract a vertical/ tree')
     # voicepack
-    vtmp = '/tmp/aicirc-voicepack'
+    vtmp = '/tmp/housing-voicepack'
     extract_tar(inputs['voicepack']['path'], vtmp)
     vsrc = os.path.join(vtmp, 'voicepack')
-    vdest = os.path.join(PBROOT, 'pb/build/voice_aicirc')
+    vdest = os.path.join(PBROOT, 'housing/build/voice_housing')
     os.makedirs(vdest, exist_ok=True)
     shutil.copy(os.path.join(vsrc, 'manifest.json'), os.path.join(vdest, 'manifest.json'))
     n = 0
@@ -111,26 +111,27 @@ def setup_tree(inputs):
             shutil.copy(os.path.join(vsrc, 'wavs', w), os.path.join(vdest, w))
             n += 1
     # timeline copy
-    tldest = os.path.join(PBROOT, 'pb/build/timeline_aicirc.json')
+    tldest = os.path.join(PBROOT, 'housing/build/timeline_housing.json')
     shutil.copy(inputs['timeline']['path'], tldest)
     os.environ['PBH_VOICE'] = vdest
+    os.environ['HOUSING_VOICE'] = vdest
     return dict(pbroot=PBROOT, voice_dir=vdest, voice_wavs=n, timeline_path=tldest)
 
 
 def static_gates(setup, inputs, config):
     """non-media gates that must all pass before a single frame is rendered.
 
-    Reuses the legacy aicirc.validate (script/EDL/renderer wiring of the
-    frozen inputs) plus the vertical selection/layout gates."""
+    Runs the episode-scoped housing.validate static contract check
+    (script hash chain, exact EDL coverage, locked vocabulary, document-card qualifiers) plus the vertical selection/layout gates."""
     import subprocess
     import sys
     out = {}
-    rv = subprocess.run([sys.executable, '-m', 'aicirc.validate'], cwd=PBROOT,
+    rv = subprocess.run([sys.executable, '-m', 'housing.validate'], cwd=PBROOT,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=180)
-    out['aicirc_validate_rc'] = rv.returncode
-    out['aicirc_validate_tail'] = rv.stdout[-600:]
+    out['housing_validate_rc'] = rv.returncode
+    out['housing_validate_tail'] = rv.stdout[-600:]
     if rv.returncode:
-        raise SystemExit('[vgate] legacy aicirc.validate failed rc ' + str(rv.returncode))
+        raise SystemExit('[vgate] housing.validate failed rc ' + str(rv.returncode))
     sys.path.insert(0, PBROOT)
     # the design-space patch MUST land before anything imports pb.ink — the
     # layout scan pulls in tctq.render transitively, so vspace comes first.
@@ -162,6 +163,6 @@ def static_gates(setup, inputs, config):
                if not os.path.exists(os.path.join(setup['voice_dir'], l['file']))]
     out['voice_lines'] = len(man['lines'])
     out['voice_missing'] = len(missing)
-    if len(man['lines']) != 325 or missing:
+    if len(man['lines']) != 45 or missing:
         raise SystemExit('[vgate] voicepack incomplete')
     return out

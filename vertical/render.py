@@ -72,7 +72,7 @@ def ffmpeg_cmd(out_path, w, h, fps, crf, preset):
 def render_range(start, end, scale, out_path, tl_path=None, crf=16, preset='medium',
                  progress_every=90):
     """render frames [start, end) of the loaded timeline into out_path (video-only mp4)."""
-    tl_path = tl_path or os.environ.get('PBH_TL') or '/tmp/pbroot/pb/build/timeline_aicirc.json'
+    tl_path = tl_path or os.environ.get('PBH_TL') or '/tmp/pbroot/housing/build/timeline_housing.json'
     T.load(tl_path)
     w, h = int(round(1080 * scale)), int(round(1920 * scale))
     w += w % 2

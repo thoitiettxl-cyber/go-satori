@@ -21,8 +21,8 @@ import json
 
 from vertical import layout
 
-BLACK_CARD = 'TIỀN VÀ CAM KẾT ĐI VÒNG. RỦI RO Ở LẠI.'
-EXPECTED_LINES = ['c1_%d' % i for i in range(26)]
+BLACK_CARD = 'AI TRẢ TIỀN MUA THỜI GIAN?'
+EXPECTED_LINES = ['housing_c1_%03d' % i for i in range(1, 46)]
 
 
 def _canon(obj):
@@ -62,12 +62,12 @@ def validate_selection(tl):
         problems.append(f"selection end {end} != {sel['end_frame_exclusive']}")
     if tl.get('fps') != sel['fps']:
         problems.append(f"fps {tl.get('fps')} != {sel['fps']}")
-    # the next long-form shot must start exactly at the selection end (whole-shot proof)
+    # whole-shot proof: either the selection consumes the standalone timeline
+    # exactly, or (long-form extraction case) the next source shot starts at end.
     nxt = [s for s in tl['shots'] if s['start'] == end]
-    if not nxt:
+    timeline_end = max(s['start'] + s['len'] for s in tl['shots'])
+    if end != timeline_end and not nxt:
         problems.append(f'no source shot starts at {end}: selection is not whole-shot')
-    elif nxt[0]['id'] != 'ai012':
-        problems.append(f"shot after selection is {nxt[0]['id']} != ai012")
     # every selected shot id order matches timeline order
     starts = [s['start'] for s in shots]
     if starts != sorted(starts):

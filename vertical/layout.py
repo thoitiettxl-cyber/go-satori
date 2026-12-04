@@ -27,10 +27,11 @@ W, H = 1080, 1920
 
 # --- lanes ----------------------------------------------------------------
 TITLE = dict(y=168, max_w=940, center=540, size=40)
-HOOK = dict(y0=240, y1=410, center=540, max_w=880, size=48,
-            text='Nvidia góp vốn vào cỗ máy mua chip Nvidia?',
-            # verbatim words, hand-broken so 'cỗ máy' (machine) never splits across lines
-            lines=['Nvidia góp vốn vào', 'cỗ máy mua chip Nvidia?'],
+HOOK = dict(y0=240, y1=410, center=540, max_w=880, size=44,
+            text='Lãi vay quanh bảy phẩy hai. Ai vay được gần bốn?',
+            # hook words condensed from the locked first six voice lines, hand-broken
+            # so the rate phrase and the question never split awkwardly
+            lines=['Lãi vay quanh bảy phẩy hai.', 'Ai vay được gần bốn?'],
             pitch=1.38, panel_pad=30, panel_w_pad=90,
             window_frames=[0, 60],  # [inclusive, exclusive) == 0.0-2.0 s at 30 fps
             stroke_col=(0.95, 0.85, 0.30), panel_op=0.55)
@@ -80,26 +81,34 @@ CARD = dict(center=540, max_w=900, size=86, min_size=40)
 # Lateral drift is inherently small at zoom>1 (see vspace.cam2d), so variety
 # comes mostly from vertical centering: upper (diagram core) vs lower (shell).
 CAMS = {
-    'ai001': [1.0, 1.06, 540, 870],
-    'ai002': [1.0, 1.06, 540, 1050],
-    'ai003': [1.06, 1.0, 540, 955],
-    'ai004': [1.0, 1.05, 540, 900],
-    'ai005': [1.0, 1.05, 540, 900],
-    'ai006': [1.0, 1.06, 540, 900],
-    'ai007': [1.06, 1.0, 540, 900],
-    'ai008': [1.0, 1.05, 540, 1150],
-    'ai009': [1.0, 1.06, 540, 900],
-    'ai010': [1.0, 1.06, 540, 1000],
-    # ai011 card: no camera (static card, matches source which has cam None)
+    'h001': [1.0, 1.06, 540, 1050],
+    'h002': [1.0, 1.05, 540, 1120],
+    'h003': [1.0, 1.05, 540, 900],
+    'h004': [1.06, 1.0, 540, 1050],
+    'h005': [1.0, 1.06, 540, 1120],
+    'h006': [1.0, 1.05, 540, 900],
+    'h007': [1.06, 1.0, 540, 900],
+    'h008': [1.0, 1.06, 540, 1050],
+    'h009': [1.0, 1.05, 540, 1120],
+    'h010': [1.06, 1.0, 540, 1050],
+    'h011': [1.0, 1.06, 540, 1120],
+    'h012': [1.0, 1.05, 540, 1050],
+    'h013': [1.0, 1.05, 540, 900],
+    'h014': [1.06, 1.0, 540, 1120],
+    'h015': [1.0, 1.06, 540, 1050],
+    'h016': [1.0, 1.05, 540, 1120],
+    'h017': [1.06, 1.0, 540, 1050],
+    # h018 black card: no camera (static card)
 }
 
 RENDER = dict(scale=1.0, crf=16, preset='medium', fps=30)
 
 SELECTION = dict(
-    pilot_id='aicirc-s01-coldloop',
-    shot_ids=['ai001', 'ai002', 'ai003', 'ai004', 'ai005', 'ai006',
-              'ai007', 'ai008', 'ai009', 'ai010', 'ai011'],
-    start_frame=0, end_frame_exclusive=1176, fps=30,
+    pilot_id='housing-freeze-short-probe',
+    shot_ids=['h001', 'h002', 'h003', 'h004', 'h005', 'h006',
+              'h007', 'h008', 'h009', 'h010', 'h011', 'h012',
+              'h013', 'h014', 'h015', 'h016', 'h017', 'h018'],
+    start_frame=0, end_frame_exclusive=1764, fps=30,
 )
 
 

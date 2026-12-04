@@ -88,7 +88,7 @@ def _hook_overlay(cv, sh, lf):
     Draws exclusively inside the HOOK lane (y 240-410).  Hard on/off at the
     locked window — the format uses hard cuts, no fades."""
     gf = sh['start'] + lf
-    if sh['id'] != 'ai001':
+    if sh['id'] != layout.SELECTION['shot_ids'][0]:
         return
     hook = layout.HOOK
     if not (hook['window_frames'][0] <= gf < hook['window_frames'][1]):
@@ -183,6 +183,66 @@ def vcircular_loop(cv, sh, lf):
     _bip(cv, sh, lf, mood='shock' if mode in ('freeze', 'risk') else 'deadpan', seed=42)
 
 
+def _vdataviz(cv, chart, x, y, w, h, accent):
+    """minimal scoped extension inside vdocument_card: flat-2D data-viz motifs.
+    This is not a new renderer and not a realistic-document path: the same
+    locked `document_card` kind reads an optional declarative `chart` payload
+    and draws simple geometric bars/markers inside the existing card sheet.
+    """
+    if not chart:
+        return
+    kind = chart.get('kind')
+    ink = (0.20, 0.19, 0.17)
+    mute = (0.55, 0.53, 0.46)
+    x0, x1 = x + 104, x + w - 104
+    zy = y + h * 0.68
+    if kind == 'rate_marker':
+        lo, hi = 3.0, 8.0
+        cv.pen([(x0, zy), (x1, zy)], 7, mute)
+        frac = (float(chart.get('value', 7.2)) - lo) / (hi - lo)
+        mx = x0 + max(0.0, min(1.0, frac)) * (x1 - x0)
+        cv.disc(mx, zy, 20, accent, lw=2.0)
+        font.draw_text(cv, chart.get('label', 'RATE'), (x0 + x1) / 2, zy - 48,
+                       28, C(ink), style='print', align='c')
+        font.draw_text(cv, '3%', x0, zy + 46, 20, C(mute), style='print', align='c')
+        font.draw_text(cv, '8%', x1, zy + 46, 20, C(mute), style='print', align='c')
+    elif kind == 'compare_bars':
+        left = float(chart.get('left', 33))
+        right = float(chart.get('right', 36))
+        scale = (x1 - x0) / max(left, right, 1.0) * 0.92
+        rows = [(chart.get('left_label', 'NEW'), left, accent, zy - 40),
+                (chart.get('right_label', 'EXISTING'), right, (0.55, 0.28, 0.18), zy + 82)]
+        for lab, val, col, yy in rows:
+            font.draw_text(cv, lab, x0, yy - 12, 23, C(ink), style='print', align='l')
+            cv.shape(rrect(x0, yy + 8, val * scale, 42, 8), col, lw=1.8, op=0.92)
+    elif kind == 'price_gap':
+        newp = float(chart.get('new_price', 393.3))
+        oldp = float(chart.get('old_price', 432.9))
+        base = zy + 112
+        scale = 260.0 / max(newp, oldp)
+        for cx, val, lab, col in ((x0 + 170, newp, 'NEW', accent),
+                                  (x1 - 170, oldp, 'EXISTING', (0.55, 0.28, 0.18))):
+            bh = val * scale
+            cv.shape(rrect(cx - 80, base - bh, 160, bh, 8), col, lw=2.0, op=0.90)
+            font.draw_text(cv, lab, cx, base + 44, 24, C(ink), style='print', align='c')
+        font.draw_text(cv, chart.get('label', ''), (x0 + x1) / 2, zy - 44,
+                       22, C(ink), style='print', align='c')
+    elif kind == 'teaser_timeline':
+        vals = [float(chart.get('year1', 4.25)), float(chart.get('year2', 5.25)),
+                float(chart.get('year3', 6.25))]
+        labels = ['YEAR 1', 'YEAR 2', 'YEAR 3+']
+        cv.pen([(x0, zy + 55), (x1, zy + 55)], 5, mute)
+        for i, (val, lab) in enumerate(zip(vals, labels)):
+            xx = x0 + i * (x1 - x0) / 2
+            col = accent if i < 2 else (0.78, 0.16, 0.12)
+            cv.disc(xx, zy + 55, 18, col, lw=2.0)
+            font.draw_text(cv, f'{val:.2f}%', xx, zy + 8, 27, C(col), style='bold', align='c')
+            font.draw_text(cv, lab, xx, zy + 108, 20, C(ink), style='print', align='c')
+        if chart.get('apr'):
+            font.draw_text(cv, chart['apr'], (x0 + x1) / 2, zy - 48, 24,
+                           C((0.78, 0.16, 0.12)), style='print', align='c')
+
+
 # ---------------------------------------------------------------------------
 # document card — re-proportioned tall paper card
 
@@ -220,6 +280,7 @@ def vdocument_card(cv, sh, lf):
         for i, line in enumerate(slines):
             font.draw_text(cv, line, x + w / 2, sy + i * 34, sz,
                            C((0.24, 0.22, 0.18)), style='print', align='c')
+    _vdataviz(cv, v.get('chart'), x, y, w, h, v.get('accent', (0.8, 0.12, 0.1)))
     _caption(cv, v.get('footnote'), col=(0.70, 0.68, 0.60))
     _bip(cv, sh, lf, seed=61)
 

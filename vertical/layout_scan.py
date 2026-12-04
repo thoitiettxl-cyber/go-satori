@@ -15,7 +15,7 @@ Text width is measured with the legacy procedural stroke font's own measure()
 and it runs inside every remote kernel as a hard gate too.
 
 usage:
-  python -m vertical.layout_scan timeline_aicirc.json --out scan.json
+  python -m vertical.layout_scan timeline_housing.json --out scan.json
 """
 import json
 import sys
@@ -151,11 +151,12 @@ def scan(tl, hook_text=None):
                 if widest > layout.CARD['max_w']:
                     fail(sh['id'], 'black_card_fit', f'width {widest:.0f} > {layout.CARD["max_w"]}')
 
-    # ---- hook overlay, ai001 only: lane containment + pairwise disjointness
+    # ---- hook overlay, first selected shot only: lane containment + pairwise disjointness
+    first_shot = layout.SELECTION['shot_ids'][0]
     hook = layout.HOOK
     hlines = hook['lines']
     if ' '.join(hlines) != hook['text']:
-        failures.append(dict(shot='ai001', check='hook_verbatim',
+        failures.append(dict(shot=first_shot, check='hook_verbatim',
                              detail=f"hook lines {' '.join(hlines)!r} != locked text {hook['text']!r}"))
     size = hook['size']
     lh = size * hook['pitch']
@@ -166,23 +167,23 @@ def scan(tl, hook_text=None):
         w = _measure(ln, size)
         box = text_box(hook['center'], y0 + i * lh, w, size)
         hook_boxes.append(box)
-        rows.append(dict(shot='ai001', element='hook', text=ln, size=size, box=box))
+        rows.append(dict(shot=first_shot, element='hook', text=ln, size=size, box=box))
     pw = max((_measure(ln, size) for ln in hlines), default=0) + hook['panel_w_pad']
     ph = lh * len(hlines) + hook['panel_pad']
     panel = [hook['center'] - pw / 2, y_mid - ph / 2, hook['center'] + pw / 2, y_mid + ph / 2]
-    rows.append(dict(shot='ai001', element='hook_panel', box=panel))
+    rows.append(dict(shot=first_shot, element='hook_panel', box=panel))
     if panel[1] < hook['y0'] - 6 or panel[3] > hook['y1'] + 6:
-        failures.append(dict(shot='ai001', check='hook_lane',
+        failures.append(dict(shot=first_shot, check='hook_lane',
                              detail=f'hook panel y {panel[1]:.0f}..{panel[3]:.0f} outside lane {hook["y0"]}..{hook["y1"]}'))
     for box in hook_boxes + [panel]:
         if overlap(box, bb):
-            failures.append(dict(shot='ai001', check='hook_bip_collision', detail=f'{box} vs {bb}'))
+            failures.append(dict(shot=first_shot, check='hook_bip_collision', detail=f'{box} vs {bb}'))
         for row in rows:
             if row.get('element') == 'caption' and overlap(box, row['box']):
-                failures.append(dict(shot='ai001', check='hook_caption_collision',
+                failures.append(dict(shot=first_shot, check='hook_caption_collision',
                                      detail=f'hook {box} vs caption {row["box"]}'))
             if row.get('element', '').startswith('node_') and overlap(box, row['box']):
-                failures.append(dict(shot='ai001', check='hook_node_collision',
+                failures.append(dict(shot=first_shot, check='hook_node_collision',
                                      detail=f'hook {box} vs {row["element"]} {row["box"]}'))
     # hook vs title lane (informational, not a failure: title is above the lane)
     out = dict(format='vertical-layout-scan-v1', pilot=layout.SELECTION['pilot_id'],

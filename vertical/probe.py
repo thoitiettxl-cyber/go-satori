@@ -52,11 +52,11 @@ def edge_metrics(arr):
 
 
 def probe_frames(sh):
-    """frame list for one shot: mid + end always; hook evidence on ai001."""
+    """frame list for one shot: mid + end always; hook evidence on first shot."""
     out = []
     mid = sh['start'] + max(1, min(sh['len'] // 2, 40))
     end = sh['start'] + sh['len'] - 1
-    if sh['id'] == 'ai001':
+    if sh['id'] == layout.SELECTION['shot_ids'][0]:
         out.append(('hook_on', sh['start'] + 30))
         out.append(('hook_off', sh['start'] + 61))
     out.append(('mid', mid))
